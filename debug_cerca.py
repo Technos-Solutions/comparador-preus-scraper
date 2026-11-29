@@ -9,7 +9,7 @@ from oauth2client.service_account import ServiceAccountCredentials
 
 import normalitzador_v3 as nv3
 
-CERCA = ['guinness']
+CERCA = ['guinnes']
 
 
 def main():
