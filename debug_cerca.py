@@ -9,8 +9,7 @@ from oauth2client.service_account import ServiceAccountCredentials
 
 import normalitzador_v3 as nv3
 
-CERCA = ['nivea cellular sèrum facial', 'lindt xocolata blanca', 'freixenet meritum', 'alpro pack 6u', 'cesar menjar',
-         'pepsi zero azúcar sabor lima 1,75', 'coca-cola refresc de cola zero sucre llima en ampolla', 'moritz cervesa']
+CERCA = ['guinness']
 
 
 def main():
