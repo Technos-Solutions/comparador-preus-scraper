@@ -39,6 +39,9 @@ Quan se'n resolgui una, moure-la a "Resoltes" amb la data i el commit, sense esb
     amb un diagnòstic si la web/API de Dia dona preus diferents segons el codi postal (Catalunya).
     Mercadona té el mateix risc: llegim el magatzem de Madrid (wh=mad1). Si es confirma, l'aplicació
     ha d'avisar que els preus són els de la web.
+    **05/12:** a Dia, quan hi ha "Oferta CLUB Dia", el preu de la web ja és el preu amb la targeta (vegeu la
+    25). Sense targeta, a la botiga es pagaria més. El cas de la pizza és al revés (botiga més barata), però
+    això confirma que el preu de Dia no és el mateix per a tothom.
 
 27. **Llegir el preu per kg/l que publica cada supermercat** (idea del 08/11, arran de la captura de
     Carrefour: "18,45 € · 6,59 €/kg"). És obligatori a les etiquetes i a les webs, i seria la millor
@@ -73,6 +76,33 @@ Quan se'n resolgui una, moure-la a "Resoltes" amb la data i el commit, sense esb
     11,94 → 5,97 (exactament la meitat); i al revés, promocions que s'acaben (ALPRO ametlles 6,57 → 13,14,
     Coca-Cola zero llima 1,00 → 1,69, Moritz 6x33 5,03 → 8,34; Dia Pepsi lima 1,75 → 1,00 → 1,75). Les dades
     són correctes (és el preu de la web), però sense la marca d'oferta semblen pujades i baixades reals.
+    **05/12: fet a la branca, validat, pendent d'aprovació per portar-ho a master.**
+    Diagnòstic `debug_ofertes.py` (només lectura, 6 passades). Què dona cada supermercat:
+    - Mercadona: `previous_unit_price` de l'API (279 de 4.649 productes). Són baixades de preu, no promocions.
+    - Bon Preu: `offers[].description` ("Abans 7,99€", "2a unitat 50% de descompte", "3x2 Combina'ls",
+      "Lot estalvi a 8,95 euros/lot", "15% de bonificació targeta client"). Només ve als 30 primers productes
+      de cada fulla (estat de la pàgina): el PUT de l'API no porta les ofertes, ni a la mateixa web.
+      Complement: la secció Ofertes de la web (Preu rebaixat, 2es unitats amb descompte, Unitats regal,
+      Lots Estalvi, Altres ofertes, Bonificacions) dona els ids de tots els productes en oferta. Són 1.019 i
+      es llegeixen en 160 s. Límit: "Preu rebaixat" i "2es unitats" en donen exactament 300, potser tallats.
+    - Carrefour: atribut `app_strikethrough_price` (preu ratllat) i etiquetes `.badge__name` ("Super Precio",
+      "3x2", "2x1 Acumula", "2ª unidad -50%", "5€ dto.", "Precio Imbatible", "Envío Gratis").
+    - Dia: `search-product-card-dia-club` + `product-special-offer-promotion` ("Oferta CLUB Dia SOLO 1,96 EUR
+      ...", "Oferta Exclusiva online 2ª UD 50%..."). **Amb Club Dia el preu de la web ja és el de la
+      targeta** (Koipe 1 l: 1,96 € amb "SOLO 1,96 EUR"; dilluns 2,85 €). Cap preu ratllat vist.
+    - bonÀrea: etiqueta "Baixada preu" (`span.ico-low-price`), sense preu anterior; molt poques.
+    Implementació (`scraper_main.py`, branca): dos camps nous a cada producte, `oferta` (text de la
+    promoció) i `preu_anterior` (si la web el dona). Són les columnes 9 i 10 de `Preus` i dels fulls
+    temporals (tots els consumidors llegeixen per nom de columna). El `preu` no canvia: és el de la web.
+    `historic_preus.py` desa també `oferta` a cada fila nova (columna 7), per distingir una pujada per
+    fi d'oferta. Validació (`debug_validar_ofertes.py`, només lectura, codi nou sobre mostres reals): el
+    preu llegit coincideix amb `Preus` (Carrefour 136/138, bonÀrea 1.034/1.038, Dia 96/102,
+    Mercadona 3.832/3.990, Bon Preu 150/205); les diferències són canvis de preu reals de la setmana i
+    noms repetits. Ofertes trobades: Carrefour 39%, Bon Preu 10%, Mercadona 6%, Dia 4%, bonÀrea 0,5%.
+    Cap `preu_anterior` <= `preu`. Històric provat en local amb un full simulat (afegeix la columna i
+    no duplica files).
+    Pendent després: mostrar-ho al prototip (etiqueta "oferta" a les baixades i "fi d'oferta" a les pujades,
+    i l'oferta al costat del preu).
 
 ## Pendents — prioritat mitjana
 
@@ -83,6 +113,11 @@ Quan se'n resolgui una, moure-la a "Resoltes" amb la data i el commit, sense esb
 5. **Deduplicació per nom a `Preus`.** `desduplicar` fa servir la clau (producte, supermercat).
    Productes diferents amb el mateix nom (p. ex. mides diferents) es perden: a la prova de
    Carrefour hi havia 4.208 productes únics per link però només 4.183 noms únics.
+   **05/12 (validació de la 25): és més greu a Mercadona.** 270 de 4.019 noms tenen diversos formats
+   amb el mateix nom i es descarten 380 productes: "Aceite de oliva virgen extra Hacendado" de 200 ml,
+   1 l, 3 l i 5 l, i només en queda el primer. També passa a Bon Preu (MITANPLANA oli). Proposta: afegir el
+   format (quantitat) a la clau de `desduplicar`. Cal provar-ho abans, perquè el normalitzador i
+   l'històric fan servir el nom com a clau.
 
 23. **Històric de preus: soroll als canvis de format** (primer run real, 27/10: 5.479 files; 2.656 nous,
     1.721 pugen, 721 baixen, 381 canvis de format). La majoria de canvis de format no són reduflació:
