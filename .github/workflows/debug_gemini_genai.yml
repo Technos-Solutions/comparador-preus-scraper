@@ -5,7 +5,7 @@ on:
 
 jobs:
   # A master executa debug_gemini_genai.py; a la branca, el diagnostic de la incidencia 25
-  # (marques d'oferta de cada supermercat, 05/12). Nomes lectura: no escriu res a Sheets.
+  # (marques d'oferta, 05/12): valida el codi nou de scraper_main.py. Nomes lectura: no escriu res a Sheets.
   debug:
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        sup: [bonpreu_xarxa]
+        sup: [mercadona, bonpreu, carrefour, dia, bonarea]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -28,7 +28,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y xvfb
       - name: Install dependencies
         run: pip install -r requirements.txt
-      - name: Run debug_ofertes
+      - name: Run debug_validar_ofertes
         env:
           GOOGLE_CREDENTIALS: ${{ secrets.GOOGLE_CREDENTIALS }}
-        run: xvfb-run -a python debug_ofertes.py --sup=${{ matrix.sup }}
+        run: xvfb-run -a python debug_validar_ofertes.py --sup=${{ matrix.sup }}
