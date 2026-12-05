@@ -311,13 +311,33 @@ def bonpreu_xarxa():
         .map(a => [a.innerText.trim(), a.href.split('?')[0]])""")
     ofertes = [(t, h) for t, h in links if '/categories/ofertes' in h.lower()]
     print('Links a Ofertes:', list(dict.fromkeys(ofertes))[:20])
+    # La categoria principal (/categories/ofertes/<uuid>), no "Lots Estalvi"
+    ofertes = [(t, h) for t, h in ofertes if h.lower().split('/categories/')[1].count('/') == 1]
     if ofertes:
         url = ofertes[0][1]
         d.get(url)
         time.sleep(8)
         subs = s.get_subcategories(url)
         print(f'Subcategories d\'Ofertes ({len(subs)}):', subs[:20])
-        for nom, u in subs[:8]:
+        # Fulles: baixa un nivell si una subcategoria en te mes
+        fulles = []
+        for nom, u in subs:
+            d.get(u); time.sleep(5)
+            if 'human' in d.get_title().lower():
+                s._crear_driver_nou(); d = s.driver; d.get(u); time.sleep(8)
+            s2 = s.get_subcategories(u)
+            fulles += [(f'{nom} > {n2}', u2) for n2, u2 in s2] if s2 else [(nom, u)]
+        print(f'Fulles d\'Ofertes ({len(fulles)}):', [f[0] for f in fulles])
+        # Paginacio: la mateixa fulla amb ?page=2 dona altres productes a l'estat?
+        if fulles:
+            gran = fulles[0][1]
+            for sufix in ('', '?page=2', '?pageNumber=2', '?offset=30'):
+                d.get(gran + sufix); time.sleep(6)
+                e = d.execute_script(s.JS_ESTAT)
+                det = s._productes_de_resposta(e.get('entitats') or {}, {})
+                print(f'   pagina {sufix or "(cap)"}: ids {len(e.get("ids", []))}, a l\'estat {len(det)}: {sorted(det)[:3]}')
+        subs = fulles
+        for nom, u in subs[:25]:
             d.get(u)
             time.sleep(8)
             if 'human' in d.get_title().lower():
@@ -328,36 +348,7 @@ def bonpreu_xarxa():
             textos = Counter(re.sub(r'[\d,.]+', '#', of.get('description', '')) for o in det.values() for of in (o.get('offers') or []))
             print(f'   {nom[:40]:<40} ids {len(estat.get("ids", []))} total {estat.get("total")} | estat {len(det)} '
                   f'amb offers {sum(1 for o in det.values() if o.get("offers"))} | subcats {len(subs2)} | {textos.most_common(5)}')
-    # 2) Fulla llarga: peticions de xarxa en fer scroll i etiquetes que es veuen
-    url = 'https://www.compraonline.bonpreuesclat.cat/categories/alimentaci%C3%B3/olis-vinagres-sals-i-esp%C3%A8cies/olis/oli-d-oliva-verge-i-verge-extra/dc45f555-b1ed-439b-975b-19507728bc7b'
-    d.get(url)
-    time.sleep(8)
-    try:
-        d.get_log('performance')
-    except Exception as e:
-        print('log:', e)
-    vistos = Counter()
-    for _ in range(40):
-        d.execute_script('window.scrollBy(0, 900);')
-        time.sleep(0.7)
-    time.sleep(3)
-    peticions = []
-    for entrada in d.get_log('performance'):
-        m = json.loads(entrada['message'])['message']
-        if m.get('method') == 'Network.requestWillBeSent':
-            r = m['params']['request']
-            peticions.append((r['method'], r['url']))
-            vistos[(r['method'], r['url'].split('?')[0])] += 1
-    print('\nPeticions en fer scroll (metode, url sense query):')
-    for (met, u), n in vistos.most_common(60):
-        if 'bonpreuesclat' in u and not re.search(r'\.(webp|jpg|png|svg|css|js|woff2?)$', u):
-            print(f'   {n:3} {met} {u}')
-    print('   Exemples amb query:', [u for met, u in peticions if 'api' in u][:15])
-    textos = d.execute_script("""return Array.from(document.querySelectorAll('[data-test="fop-body"], [class*="product-card"], article'))
-        .map(e => e.innerText.replace(/\s+/g, ' ').trim()).filter(t => /Abans|unitat|Lot/.test(t)).slice(0, 30)""")
-    print('\nTargetes visibles amb text de promocio (despres de fer scroll):', len(textos))
-    for t in textos[:30]:
-        print('   ', t[:160])
+    return
 
 
 if __name__ == '__main__':
