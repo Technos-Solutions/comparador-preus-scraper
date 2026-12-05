@@ -109,7 +109,12 @@ def bonpreu():
     totes = {}
     for url in fulles[:8]:
         d.get(url)
-        time.sleep(4)
+        time.sleep(8)
+        if 'human' in d.get_title().lower():
+            s._crear_driver_nou()
+            d = s.driver
+            d.get(url)
+            time.sleep(8)
         estat = d.execute_script(s.JS_ESTAT)
         print(f'\nFulla {url[-70:]} | titol: {d.get_title()[:50]} | estat: {estat.get("hi_ha_estat")} | ids: {len(estat.get("ids", []))}')
         detalls = s._productes_de_resposta(estat.get('entitats') or {}, {})
@@ -126,6 +131,13 @@ def bonpreu():
     print('\nClaus de "price":', Counter(tuple(sorted((o.get('price') or {}).keys())) for o in objectes).most_common(8))
     promo = [o for o in objectes if any(PARAULES.search(c) and v not in (None, '', False, 0, '[]')
                                         for c, v in camins(o).items())]
+    amb_oferta = [o for o in objectes if o.get('offers')]
+    print(f'\nProductes amb offers: {len(amb_oferta)} de {len(objectes)}')
+    print('Tipus de text (xifres -> #):', Counter(re.sub(r'[\d,.]+', '#', of.get('description', ''))
+                                                  for o in amb_oferta for of in o['offers']).most_common(30))
+    for o in amb_oferta[:25]:
+        print(f"   {o.get('name', '')[:55]:<55} {((o.get('price') or {}).get('current') or {}).get('amount')} | "
+              + ' / '.join(f"{of.get('description')} [{of.get('type')}, min {of.get('requiredProductQuantity')}]" for of in o['offers']))
     print(f'\nProductes amb alguna clau de promocio amb valor: {len(promo)} de {len(objectes)}')
     for o in promo[:5]:
         print('\nEXEMPLE PROMO:', json.dumps(o, ensure_ascii=False)[:3000])
@@ -169,8 +181,20 @@ def analitza_targetes(nom, targetes):
     for t in amb[:12]:
         print('   ', t['text'][:200], '|', [k for k in t['classes'] if PARAULES.search(k) or k.startswith('LINE')][:6],
               '|', {k: v for k, v in t['atributs'].items() if 'price' in k or 'promo' in k})
-    for t in amb[:3]:
-        print('\nHTML PROMO:', t['html'])
+    # Un exemple d'HTML per cada senyal que no surt a totes les targetes (els que surten a totes son
+    # contenidors buits)
+    vistos = set()
+    for senyal, n in list(cls.most_common()) + list(ids.most_common()):
+        if n >= len(targetes) * 0.9 or senyal in vistos or not (PARAULES.search(senyal) or senyal.startswith('LINE')):
+            continue
+        vistos.add(senyal)
+        t = next(t for t in targetes if senyal in t['classes'] or senyal in t['ids'])
+        print(f'\nHTML SENYAL {senyal} ({n}): {t["text"][:150]}\n{t["html"][:3500]}')
+    # Textos de les etiquetes de promocio
+    print('\nTextos de targetes amb senyal poc frequent:')
+    rars = {k for k, n in list(cls.items()) + list(ids.items()) if n < len(targetes) * 0.9 and (PARAULES.search(k) or k.startswith('LINE'))}
+    for t in [t for t in targetes if rars & (set(t['classes']) | set(t['ids']))][:40]:
+        print('   ', t['text'][:220])
     normals = [t for t in targetes if t not in amb]
     if normals:
         print('\nHTML NORMAL:', normals[0]['html'][:2500])
@@ -188,8 +212,16 @@ def carrefour():
         time.sleep(3)
         s._superar_cloudflare(url)
         fulles += [f'{s.web}{c}/{codi_sub}/c' for codi_sub, (c, _) in list(s._subcategories(cami).items())[:2]]
+    fulles = fulles[:4] + [f'{s.web}/supermercado/super-precio/8783403201/s']
+    d.get(f'{s.web}/supermercado/ofertas')
+    time.sleep(4)
+    s._superar_cloudflare(f'{s.web}/supermercado/ofertas')
+    ofertes = d.execute_script("""return Array.from(document.querySelectorAll('a[href]')).map(a => a.href)
+        .filter(h => /oferta|promo|precio|2x1|3x2/i.test(h))""")
+    print('Links d\'ofertes:', sorted(set(ofertes))[:40])
+    fulles += sorted(set(h for h in ofertes if h.endswith('/c') or h.endswith('/s')))[:3]
     targetes = []
-    for url in fulles[:6]:
+    for url in fulles:
         d.get(url)
         time.sleep(3)
         if not s._superar_cloudflare(url):
@@ -212,13 +244,20 @@ def dia():
     print('Categories:', [c[0] for c in cats][:20])
     fulles = []
     for nom, url in cats:
-        if any(c in nom.lower() for c in ('bebidas', 'despensa', 'lácteos', 'cuidado')):
-            fulles += s.descobrir_subcategories(d, url)[:2]
+        if any(c in nom.lower() for c in ('aceites', 'café', 'yogures', 'agua', 'chocolates')):
+            fulles += s.descobrir_subcategories(d, url)[:1]
+    d.get(f'{s.base_url}/frutas/c/L105')
+    time.sleep(6)
+    ofertes = d.execute_script("""return Array.from(document.querySelectorAll('a[href]')).map(a => [a.innerText.trim(), a.href])
+        .filter(x => /oferta|promo/i.test(x[1]))""")
+    print('Links d\'ofertes:', ofertes[:30])
+    vistos = set()
+    fulles += [(n, h) for n, h in ofertes if h not in vistos and not vistos.add(h)][:3]
     targetes = []
-    for nom, url in fulles[:6]:
+    for nom, url in fulles[:9]:
         d.get(url)
         time.sleep(8)
-        for _ in range(5):
+        for _ in range(10):
             d.execute_script('window.scrollTo(0, document.body.scrollHeight)')
             time.sleep(2)
         t = d.execute_script(JS_TARGETES, '.search-product-card', PARAULES.pattern)
@@ -232,15 +271,20 @@ def bonarea():
     d = driver_simple()
     cats = s.descobrir_categories(d)
     print('Categories:', len(cats), cats[:5])
+    print('URL inicial:', d.current_url)
+    ofertes = d.execute_script("""return Array.from(document.querySelectorAll('a[href]')).map(a => [a.innerText.trim().slice(0, 40), a.href])
+        .filter(x => /oferta|promo|descompte|rebaix/i.test(x[0] + x[1]))""")
+    print('Links d\'ofertes:', ofertes[:30])
     targetes = []
-    for url in cats[:6]:
-        d.get(url + '_001')
+    for url in [c + '_001' for c in cats[:3]] + [c for c in cats[10:13]] + list(dict.fromkeys(h for _, h in ofertes))[:3]:
+        d.get(url)
         time.sleep(8)
         for _ in range(3):
             d.execute_script('window.scrollBy(0, 400);')
             time.sleep(1)
-        t = d.execute_script(JS_TARGETES, 'div.block-product', PARAULES.pattern)
-        print(f'Fulla {url} | titol: {d.get_title()[:50]} | HTML: {len(d.get_page_source())} | targetes: {len(t)}')
+        t = d.execute_script(JS_TARGETES, 'div.block-product', PARAULES.pattern + '|tag-|ico-')
+        print(f'Fulla {url} -> {d.current_url} | titol: {d.get_title()[:50]} | HTML: {len(d.get_page_source())} | '
+              f'targetes: {len(t)} | {[x["text"][:30] for x in t[:4]]}')
         targetes += t
     analitza_targetes('BONÀREA', targetes)
 
