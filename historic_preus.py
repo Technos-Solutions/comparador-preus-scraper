@@ -6,13 +6,17 @@
 #
 # Per no omplir el Google Sheet (limit de 10 milions de cel·les) nomes es desa una fila
 # quan un producte apareix per primer cop o quan li canvia el preu o el format:
-#   data | supermercat | producte | preu | quantitat | envas
+#   data | supermercat | producte | preu | quantitat | envas | oferta
 # El format (quantitat + envas) permet calcular el preu per kg/l de cada data i detectar
 # la "reduflacio" (mateix preu, menys producte). El preu d'un producte en una data
 # qualsevol es el de l'ultima fila anterior a aquella data.
 # S'executa despres de la cadena setmanal (pas previ del workflow normalitzador_v3.yml) i
 # es pot repetir sense risc: si res no ha canviat, no afegeix res.
 # REINICIAR=1 buida la pestanya abans d'escriure (nomes per canvis d'estructura).
+# 'oferta' (des del desembre 2026, INCIDENCIES item 25): text de la promocio que mostrava el supermercat
+# quan es va desar la fila (buit si no n'hi havia). No genera files per si sol: nomes es desa amb un canvi
+# de preu o de format. Serveix per distingir una baixada per oferta i una pujada per fi d'oferta (la
+# fila anterior en tenia). Les files d'abans del desembre tenen 6 columnes (sense oferta).
 
 import json
 import os
@@ -24,7 +28,8 @@ from normalitzador_v3 import a_float
 FULL_PRINCIPAL = 'Comparador_Preus_DB'
 FULL_HISTORIC = 'Comparador_Preus_Historic'   # creat pel David i compartit amb el compte de servei
 PESTANYA = 'Historic_Preus'
-CAPCALERA = ['data', 'supermercat', 'producte', 'preu', 'quantitat', 'envas']
+CAPCALERA = ['data', 'supermercat', 'producte', 'preu', 'quantitat', 'envas', 'oferta']
+CAPCALERA_ANTIGA = CAPCALERA[:6]
 MIDA_BLOC = 5000
 
 
@@ -76,7 +81,8 @@ def main():
         preu = round(a_float(f.get('preu')), 2)
         if clau[1] and preu > 0 and clau not in actuals:
             format_ = (text_quantitat(f.get('quantitat')), str(f.get('envas', '') or '').strip())
-            actuals[clau] = (preu, format_, str(f.get('data', '') or '')[:10] or str(date.today()))
+            oferta = ' '.join(str(f.get('oferta', '') or '').split())
+            actuals[clau] = (preu, format_, str(f.get('data', '') or '')[:10] or str(date.today()), oferta)
 
     ws = obrir_historic(sheet_historic)
     if os.environ.get('REINICIAR') == '1':
@@ -87,7 +93,14 @@ def main():
     # angles (en_US, "17.25"); amb els valors purs no depenem del format de cada full
     files = ws.get_all_values(value_render_option='UNFORMATTED_VALUE')
     files = [[str(x) for x in fila] for fila in files]
-    if files and files[0] != CAPCALERA:
+    if files and files[0][:6] == CAPCALERA_ANTIGA and not any(files[0][6:]):
+        # Primera execucio amb la columna oferta: s'afegeix a la capcalera (les files velles queden igual)
+        if ws.col_count < len(CAPCALERA):
+            ws.add_cols(len(CAPCALERA) - ws.col_count)
+        ws.update_cell(1, len(CAPCALERA), CAPCALERA[-1])
+        files[0] = CAPCALERA
+        print(f"Columna '{CAPCALERA[-1]}' afegida a {PESTANYA}")
+    if files and files[0][:len(CAPCALERA)] != CAPCALERA:
         raise SystemExit(f"La capcalera de {PESTANYA} no es {CAPCALERA}: no es barregen estructures")
 
     # Ultim preu i format coneguts de cada producte (les files s'afegeixen en ordre de data)
@@ -97,7 +110,7 @@ def main():
             ultim[(fila[1], fila[2])] = (round(a_float(fila[3]), 2), (text_quantitat(fila[4]), fila[5].strip()))
 
     noves, tipus = [], Counter()
-    for (supermercat, producte), (preu, format_, data) in actuals.items():
+    for (supermercat, producte), (preu, format_, data, oferta) in actuals.items():
         anterior = ultim.get((supermercat, producte))
         if anterior == (preu, format_):
             tipus['sense canvi'] += 1
@@ -109,7 +122,7 @@ def main():
         else:
             tipus['puja' if preu > anterior[0] else 'baixa'] += 1
         quantitat = a_float(format_[0]) if text_quantitat(a_float(format_[0])) == format_[0] else format_[0]
-        noves.append([data, supermercat, producte, preu, quantitat, format_[1]])
+        noves.append([data, supermercat, producte, preu, quantitat, format_[1], oferta])
 
     for i in range(0, len(noves), MIDA_BLOC):
         ws.append_rows(noves[i:i + MIDA_BLOC], value_input_option='RAW')

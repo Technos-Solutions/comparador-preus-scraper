@@ -27,9 +27,12 @@ def informe(nom_sup, productes, nom_full):
     for f in sm.sheet.worksheet('Preus').get_all_records():
         if f.get('supermercat') == nom_full:
             preus.setdefault(str(f.get('producte', '')).strip(), f.get('preu'))
-    iguals, diferents, nous = 0, [], 0
+    iguals, diferents, nous, vists = 0, [], 0, set()
     for p in productes:
         vell = preus.get(p['producte'].strip())
+        if p['producte'].strip() in vists:
+            continue   # nom repetit: a Preus nomes hi ha el primer
+        vists.add(p['producte'].strip())
         if vell in (None, ''):
             nous += 1
         elif abs(float(vell) - p['preu']) < 0.005:
@@ -39,6 +42,15 @@ def informe(nom_sup, productes, nom_full):
     print(f"Preu vs full Preus (cadena del 30/11): iguals {iguals}, diferents {len(diferents)}, no hi son {nous}")
     for d in diferents[:12]:
         print(f"   {d[0][:60]:<60} full {d[1]} -> ara {d[2]} | oferta: {d[3][:60]}")
+    # Noms repetits amb format diferent: desduplicar() de scraper_main nomes en deixa un
+    per_nom = {}
+    for p in productes:
+        per_nom.setdefault(p['producte'].strip().lower(), set()).add((p['preu'], str(p.get('quantitat'))))
+    repetits = {n: v for n, v in per_nom.items() if len(v) > 1}
+    print(f"Noms repetits amb preu/format diferent: {len(repetits)} de {len(per_nom)} noms "
+          f"({sum(len(v) - 1 for v in repetits.values())} productes que desduplicar() descarta)")
+    for n, v in list(repetits.items())[:6]:
+        print(f"   {n[:60]}: {sorted(v)}")
     amb = [p for p in productes if p.get('oferta')]
     amb_anterior = [p for p in productes if p.get('preu_anterior')]
     errors = [p for p in amb_anterior if not float(p['preu_anterior']) > p['preu']]

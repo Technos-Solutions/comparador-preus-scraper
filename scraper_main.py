@@ -48,7 +48,8 @@ print("✅ Connectat a Google Sheets")
 # supermercat (diagnostic debug_ofertes.py, 05/12):
 #   - Mercadona: price_instructions.previous_unit_price de l'API ("Baixada de preu"; no fa promocions)
 #   - bonÀrea: etiqueta "Baixada preu" (span.ico-low-price), sense preu anterior
-#   - Dia: text de [data-test-id="product-special-offer-promotion"] ("Oferta CLUB Dia ...", "2a UD 50%")
+#   - Dia: text de [data-test-id="product-special-offer"] ("Oferta CLUB Dia SOLO 1,96 EUR...", "Oferta
+#     Exclusiva online 2a UD 50%..."). Amb Club Dia el preu de la web ja es el de la targeta
 #   - Carrefour: atribut app_strikethrough_price (preu ratllat) i etiquetes .badge__name
 #     ("Super Precio", "3x2", "2a unidad -50%"...)
 #   - Bon Preu: offers[].description de l'estat de la pagina ("Abans 7,99€", "2a unitat 50% de
@@ -269,7 +270,9 @@ class DiaScraper:
                         # Promocio (Club Dia, 2a unitat...) i preu ratllat si n'hi ha
                         oferta, anterior = '', None
                         try:
-                            promo = card.find_elements(By.CSS_SELECTOR, '[data-test-id="product-special-offer-promotion"]')
+                            # Bloc sencer: "Oferta CLUB Dia" / "Oferta Exclusiva online" + descripcio. Amb
+                            # Club Dia el preu que mostra la web ja es el de la targeta ("SOLO 1,96 EUR")
+                            promo = card.find_elements(By.CSS_SELECTOR, '[data-test-id="product-special-offer"]')
                             oferta = text_net(promo[0].get_attribute('innerText')) if promo else ''
                             ratllat = card.find_elements(By.CSS_SELECTOR, '[data-test-id="search-product-card-prices"] [class*="strikethrough"]')
                             anterior = a_preu(ratllat[0].get_attribute('innerText')) if ratllat else None
