@@ -123,7 +123,17 @@ def bonpreu():
             status, text = d.execute_async_script(s.JS_PUT, s.URL_API_PRODUCTES, json.dumps(pendents), s.capcaleres_api)
             print(f'   PUT API: {status}, {len(text)} car.')
             if status == 200:
-                s._productes_de_resposta(json.loads(text), detalls)
+                resposta = json.loads(text)
+                if not getattr(s, '_vist_put', False):
+                    s._vist_put = True
+                    print('   Claus de la resposta:', list(resposta.keys()) if isinstance(resposta, dict) else type(resposta))
+                    print('   Camins de la resposta:', sorted(set(re.sub(r'\[\]', '', c) for c in camins(resposta)))[:120])
+                    print('   Text "promo/offer" a la resposta:', re.findall(r'.{80}(?:offer|promo|Abans).{120}', text)[:6])
+                api = s._productes_de_resposta(resposta, {})
+                print(f'   Productes del PUT: {len(api)}, amb offers: {sum(1 for o in api.values() if o.get("offers"))}')
+                if api:
+                    print('   EXEMPLE PUT:', json.dumps(next(iter(api.values())), ensure_ascii=False)[:2500])
+                s._productes_de_resposta(resposta, detalls)
         totes.update(detalls)
     objectes = list(totes.values())
     titol(f'BON PREU: {len(objectes)} productes de l\'estat de la pagina + API')
@@ -244,8 +254,9 @@ def dia():
     print('Categories:', [c[0] for c in cats][:20])
     fulles = []
     for nom, url in cats:
-        if any(c in nom.lower() for c in ('aceites', 'café', 'yogures', 'agua', 'chocolates')):
-            fulles += s.descobrir_subcategories(d, url)[:1]
+        if any(c in nom.lower() for c in ('aceites', 'café', 'yogures', 'agua', 'chocolates', 'cuidado')):
+            slug = url.split('dia.es/')[1].split('/')[0]
+            fulles += [x for x in s.descobrir_subcategories(d, url) if f'dia.es/{slug}/' in x[1]][:1]
     d.get(f'{s.base_url}/frutas/c/L105')
     time.sleep(6)
     ofertes = d.execute_script("""return Array.from(document.querySelectorAll('a[href]')).map(a => [a.innerText.trim(), a.href])
@@ -276,7 +287,7 @@ def bonarea():
         .filter(x => /oferta|promo|descompte|rebaix/i.test(x[0] + x[1]))""")
     print('Links d\'ofertes:', ofertes[:30])
     targetes = []
-    for url in [c + '_001' for c in cats[:3]] + [c for c in cats[10:13]] + list(dict.fromkeys(h for _, h in ofertes))[:3]:
+    for url in [c + '_010' for c in cats[:4]] + [c + '_020' for c in cats[10:13]] + list(dict.fromkeys(h for _, h in ofertes))[:3]:
         d.get(url)
         time.sleep(8)
         for _ in range(3):

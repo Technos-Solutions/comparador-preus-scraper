@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        sup: [mercadona, bonpreu, carrefour, dia, bonarea]
+        sup: [bonpreu, dia, bonarea]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
