@@ -103,6 +103,27 @@ Quan se'n resolgui una, moure-la a "Resoltes" amb la data i el commit, sense esb
     no duplica files).
     Pendent després: mostrar-ho al prototip (etiqueta "oferta" a les baixades i "fi d'oferta" a les pujades,
     i l'oferta al costat del preu).
+    **07/12 (David): no ho veu clar, vol contrastar-ho al 100%** amb una segona font: llegir les seccions
+    d'ofertes de cada web i comparar-ne el preu amb el del producte (si quadra és oferta; si no, preu mal
+    llegit). No es porta res a master fins tenir-ho clar.
+    **08/12: creuament fet** (`debug_creuar_ofertes.py`, només lectura, amb la cadena del 07/12):
+    - Carrefour: 33 pàgines de promoció ("Super Precio", "Días Locos -20/-30%", "5€ dto.", "3x2", "Envío
+      Gratis"...), 1.217 productes: **el 100% té el mateix preu a Preus**. 68 baixades de més del 10% que no
+      surten a cap promoció, sobretot de pes variable ("aprox"). Casos estranys: Chorizo Villar 1.500 g
+      aprox 6,60 → 2,64 €; ibèrics Círculo de Calidad 15,45 → 6,18 €.
+    - Bon Preu: secció Ofertes, 991 productes: 761 confirmats (77%). 13 amb preu diferent: botifarres
+      Bonpreu un 5% més barates a Preus (4,36 €) que a la secció (4,59 €); moniato i Hellmann's amb
+      l'oferta començada després de llegir-los (probablement canvien les ofertes entre dilluns a la nit i
+      dimarts al matí). 217 no trobats a Preus, 188 dels quals són "Bonificacions" (targeta client); n'hi
+      ha de menjar que el scraper no llegeix (Violife, Kinder, Moritz bruta): **possible forat de
+      cobertura, per mirar**. 255 baixades sense oferta (mediana -15%); hi ha FREIXENET Meritum
+      102,55 → 51,27 (meitat exacta, promoció coneguda), que confirma que "Preu rebaixat" es talla a 300.
+    - Dia: la pàgina /ofertas només en mostra uns 60 (Nadal + destacats), 42 de 44 confirmats. No serveix
+      com a segona font completa: 151 baixades sense oferta (vins i licors de Nadal, Baileys 15,99 → 9,99).
+    Conclusió provisional: cap preu mal llegit entre ~2.000 ofertes (les 13 diferències s'expliquen pel
+    moment de la lectura). La secció d'ofertes és una bona segona font per a Carrefour, bona però tallada
+    per a Bon Preu, i pobra per a Dia. Pàgina de revisió per al David (casos B i D, amb marques que es
+    desen a la col·lecció `revisio_ofertes`): https://claude.ai/artifact/YTCApmB5SkkBcWzhYUx3bt
 
 ## Pendents — prioritat mitjana
 
