@@ -1,0 +1,653 @@
+
+<title>Comparador de Preus</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+/* Disseny: aplicació de mòbil primer; pestanyes a baix al mòbil i a dalt a l'ordinador.
+   Targetes de producte amb una fila per supermercat; els totals de la llista com un tiquet. */
+:root {
+  --bg: #f4f6f2;
+  --surface: #ffffff;
+  --sunk: #ebefe9;
+  --ink: #17201a;
+  --muted: #5a665e;
+  --line: #d9e0d9;
+  --accent: #1d6b4e;
+  --accent-ink: #ffffff;
+  --accent-soft: #e1efe7;
+  --good: #17804f;
+  --warn: #9a6512;
+  --warn-soft: #fbf0db;
+  --s0: #2f6fb0; --s1: #c0461a; --s2: #7a45c2; --s3: #0f7f73; --s4: #b33470;
+  --display: "Bricolage Grotesque", "Figtree", system-ui, sans-serif;
+  --body: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --radius: 14px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1411; --surface: #161e19; --sunk: #1c2620; --ink: #e6ede8; --muted: #9aa79f;
+    --line: #2a3530; --accent: #5cc496; --accent-ink: #0b1510; --accent-soft: #1b3127;
+    --good: #5cc496; --warn: #e3b25a; --warn-soft: #33290f;
+    --s0: #6aa5e0; --s1: #ee7e4f; --s2: #ad86ec; --s3: #4cc2b3; --s4: #e7709f;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1411; --surface: #161e19; --sunk: #1c2620; --ink: #e6ede8; --muted: #9aa79f;
+  --line: #2a3530; --accent: #5cc496; --accent-ink: #0b1510; --accent-soft: #1b3127;
+  --good: #5cc496; --warn: #e3b25a; --warn-soft: #33290f;
+  --s0: #6aa5e0; --s1: #ee7e4f; --s2: #ad86ec; --s3: #4cc2b3; --s4: #e7709f;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+.short { display: none; }
+html, body { height: 100%; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--surface); }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wrap {
+  max-width: 980px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+header.top {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.top .wrap { display: flex; flex-direction: column; gap: 10px; padding-block: 12px; }
+.brand { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.brand h1 { font-family: var(--display); font-weight: 800; font-size: 1.35rem; margin: 0; letter-spacing: -0.01em; }
+.brand h1 span { color: var(--accent); }
+.proto { font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; color: var(--warn); background: var(--warn-soft); padding: 3px 8px; border-radius: 999px; font-weight: 700; }
+.switch { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: .9rem; user-select: none; }
+.switch input { appearance: none; width: 40px; height: 24px; border-radius: 999px; background: var(--line); position: relative; transition: background .2s; margin: 0; }
+.switch input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--surface); box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .2s; }
+.switch input:checked { background: var(--accent); }
+.switch input:checked::after { transform: translateX(16px); }
+nav.tabs { display: flex; gap: 4px; overflow-x: auto; }
+nav.tabs button {
+  border: 0; background: none; padding: 8px 12px; border-radius: 10px; font-weight: 600; color: var(--muted); white-space: nowrap;
+}
+nav.tabs button[aria-current="page"] { background: var(--accent-soft); color: var(--accent); }
+main { padding-block: 18px 110px; }
+.view { display: flex; flex-direction: column; gap: 16px; }
+h2 { font-family: var(--display); font-weight: 800; font-size: 1.5rem; margin: 0; text-wrap: balance; letter-spacing: -0.01em; }
+h3 { font-family: var(--display); font-weight: 600; font-size: 1.1rem; margin: 0; text-wrap: balance; }
+.lead { color: var(--muted); margin: 0; max-width: 65ch; }
+.search { display: flex; gap: 8px; }
+.search input {
+  flex: 1; min-width: 0; padding: 13px 14px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--surface); font-size: 1rem;
+}
+.search input:focus { border-color: var(--accent); outline: none; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 5px 11px; font-size: .85rem; font-weight: 500; }
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.meta { color: var(--muted); font-size: .85rem; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.card-title { font-weight: 700; font-size: 1.02rem; line-height: 1.25; }
+.card-title small { display: block; font-weight: 500; color: var(--muted); font-size: .82rem; margin-top: 2px; }
+.tag { font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; padding: 3px 7px; border-radius: 6px; white-space: nowrap; }
+.tag.mb { background: var(--accent-soft); color: var(--accent); }
+.tag.mc { background: var(--sunk); color: var(--muted); }
+.tag.rev { background: var(--warn-soft); color: var(--warn); }
+.prices { display: flex; flex-direction: column; gap: 5px; }
+.prow { display: grid; grid-template-columns: 112px 1fr auto; align-items: center; gap: 8px; font-size: .88rem; }
+.sname { display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.bar { height: 8px; border-radius: 4px; background: var(--sunk); overflow: hidden; }
+.bar i { display: block; height: 100%; border-radius: 4px; background: var(--muted); opacity: .45; }
+.prow.best .bar i { background: var(--good); opacity: 1; }
+.prow.best .pv { color: var(--good); font-weight: 700; }
+.pv { text-align: right; min-width: 78px; }
+.unit { color: var(--muted); font-size: .78em; }
+.card-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.save { font-size: .85rem; font-weight: 600; color: var(--good); }
+.cheapest-name { font-size: .78rem; color: var(--muted); }
+.btn { border: 1.5px solid var(--accent); background: var(--surface); color: var(--accent); padding: 6px 12px; border-radius: 10px; font-weight: 700; font-size: .85rem; }
+.btn.solid { background: var(--accent); color: var(--accent-ink); }
+.btn.ghost { border-color: var(--line); color: var(--muted); }
+.btn[disabled] { opacity: .5; cursor: default; }
+.more { align-self: center; }
+.empty { background: var(--surface); border: 1.5px dashed var(--line); border-radius: var(--radius); padding: 22px; display: flex; flex-direction: column; gap: 8px; }
+.empty ul { margin: 0; padding-left: 20px; color: var(--muted); }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 760px) { .two { grid-template-columns: 1fr; } }
+.rank { display: flex; flex-direction: column; gap: 8px; }
+.rank-row { display: grid; grid-template-columns: 22px 120px 1fr 64px; align-items: center; gap: 8px; font-size: .9rem; }
+.rank-row .n { font-family: var(--display); font-weight: 800; color: var(--muted); }
+.rank-row .bar { height: 12px; }
+.rank-row .bar i { opacity: 1; }
+.rank-row .v { text-align: right; font-weight: 700; }
+.table-wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: .88rem; }
+th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 700; }
+.ticket { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 16px 16px 20px; position: relative; font-size: .9rem;
+  background-image: radial-gradient(circle at 8px 100%, var(--bg) 6px, transparent 6.5px); background-size: 16px 10px; background-repeat: repeat-x; background-position: bottom left; }
+.ticket h3 { margin-bottom: 4px; }
+.tline { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px dashed var(--line); }
+.tline:last-child { border-bottom: 0; }
+.tline.win { font-weight: 700; color: var(--good); }
+.tline .miss { color: var(--warn); font-size: .8rem; font-weight: 500; }
+.litem { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.litem:last-child { border-bottom: 0; }
+.qty { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.qty button { border: 0; background: var(--sunk); width: 32px; height: 32px; font-weight: 700; }
+.qty span { min-width: 64px; text-align: center; font-size: .85rem; font-weight: 600; }
+.brands { display: flex; flex-direction: column; gap: 10px; }
+.brand-row { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; font-size: .88rem; }
+.brand-row b { min-width: 120px; }
+.sup-toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.sup-toggle:last-child { border-bottom: 0; }
+.mov { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: .88rem; }
+.mov:last-child { border-bottom: 0; }
+.mov .nom { min-width: 0; }
+.mov .pct { font-weight: 700; text-align: right; }
+.mov .pct.down { color: var(--good); }
+.mov .pct.up { color: var(--warn); }
+.mov .det { grid-column: 1 / -1; color: var(--muted); font-size: .8rem; display: flex; gap: 8px; align-items: center; }
+.cats { display: flex; flex-direction: column; gap: 8px; }
+.chips.sub { padding-left: 10px; border-left: 3px solid var(--accent-soft); }
+.chips.sub .chip { font-size: .8rem; padding: 4px 10px; }
+.fmts { display: flex; gap: 6px; flex-wrap: wrap; }
+.fchip { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 3px 9px; font-size: .8rem; font-weight: 600; color: var(--muted); }
+.fchip[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+.toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.prow2 { display: grid; grid-template-columns: 104px 1fr auto; grid-template-areas: "s n p" "s u u"; column-gap: 8px; align-items: baseline; padding: 6px 0; border-bottom: 1px dashed var(--line); font-size: .88rem; }
+.prow2:last-child { border-bottom: 0; }
+.prow2 .sname { grid-area: s; align-self: start; padding-top: 1px; }
+.prow2 .pnom { grid-area: n; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: .8rem; }
+.prow2 .ppack { grid-area: p; font-weight: 700; text-align: right; }
+.prow2 .punit { grid-area: u; color: var(--muted); font-size: .78rem; }
+.prow2.best .ppack, .good { color: var(--good); }
+.prow2.best .punit { color: var(--good); font-weight: 600; }
+.clist { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 2px 14px; }
+.crow { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); min-width: 0; }
+.crow:last-child { border-bottom: 0; }
+.cmain { min-width: 0; }
+.cline { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
+.btn.small { padding: 4px 10px; font-size: .95rem; min-width: 38px; }
+.lctl { display: flex; align-items: center; gap: 8px; }
+.del { border: 1px solid var(--line); background: var(--surface); color: var(--muted); width: 32px; height: 32px; border-radius: 10px; font-weight: 700; }
+.del:hover { color: var(--warn); border-color: var(--warn); }
+.legal { color: var(--muted); font-size: .8rem; border-top: 1px solid var(--line); padding-top: 12px; max-width: 75ch; }
+@media (max-width: 760px) {
+  nav.tabs {
+    position: fixed; inset: auto 0 0 0; z-index: 6; background: var(--surface); border-top: 1px solid var(--line);
+    justify-content: space-around; padding: 6px max(8px, env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px));
+  }
+  nav.tabs button { padding: 8px 6px; font-size: .8rem; }
+  .long { display: none; } .short { display: inline; }
+  .prow { grid-template-columns: 96px 1fr auto; }
+  .rank-row { grid-template-columns: 18px 108px 1fr 46px; gap: 6px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<header class="top">
+  <div class="wrap">
+    <div class="brand">
+      <h1>Comparador <span>de Preus</span></h1>
+      <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+        <label class="switch" for="nomesMb"><input type="checkbox" id="nomesMb"> Només marca blanca</label>
+        <span class="proto">Prototip</span>
+      </div>
+    </div>
+    <nav class="tabs" aria-label="Seccions">
+      <button data-v="cercar">Cercador</button>
+      <button data-v="marca-blanca">Marca blanca</button>
+      <button data-v="llista"><span class="long">La meva llista</span><span class="short">Llista</span></button>
+      <button data-v="ofertes">Ofertes</button>
+      <button data-v="supermercats"><span class="long">Supermercats</span><span class="short">Súpers</span></button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="view" id="v-cercar">
+    <div>
+      <h2>Què vols comparar?</h2>
+      <p class="lead" id="lead-cercar"></p>
+    </div>
+    <div class="search"><input id="q" type="search" placeholder="Busca un producte: llet sencera, oli, cafè…" autocomplete="off"></div>
+    <div class="cats" id="cats"></div>
+    <div class="toolbar"><span class="meta" id="resum"></span>
+      <label class="switch" for="compacte"><input type="checkbox" id="compacte"> Vista compacta</label></div>
+    <div class="grid" id="resultats"></div>
+    <button class="btn ghost more" id="mes" hidden>Mostra'n més</button>
+  </section>
+
+  <section class="view" id="v-marca-blanca" hidden>
+    <div>
+      <h2>Marca blanca</h2>
+      <p class="lead">Comparem la marca pròpia de cada supermercat amb la dels altres: la llet sencera de Hacendado amb la de Carrefour, Dia, Bonpreu o bonÀrea. Són productes equivalents, no idèntics.</p>
+    </div>
+    <div class="two">
+      <div class="panel">
+        <h3>Qui té la marca blanca més barata</h3>
+        <p class="meta" id="rank-meta"></p>
+        <div class="rank" id="rank"></div>
+      </div>
+      <div class="ticket" id="cistella"></div>
+    </div>
+    <div class="panel">
+      <h3>Guanyador per categoria</h3>
+      <div class="table-wrap"><table id="taula-cat"></table></div>
+    </div>
+    <div class="panel">
+      <h3>Les marques pròpies de cada supermercat</h3>
+      <div class="brands" id="marques"></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-llista" hidden>
+    <div>
+      <h2>La meva llista</h2>
+      <p class="lead">Afegeix productes des del cercador i mira quant et costaria la llista a cada supermercat. Es guarda només en aquest dispositiu.</p>
+    </div>
+    <div class="two">
+      <div class="panel"><h3 id="llista-titol">Productes</h3><div id="llista"></div></div>
+      <div class="ticket" id="tiquet"></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-ofertes" hidden>
+    <div>
+      <h2>Ofertes i reduflació</h2>
+      <p class="lead" id="lead-ofertes"></p>
+    </div>
+    <div class="panel">
+      <h3>Moviment de preus per supermercat</h3>
+      <div class="table-wrap"><table id="taula-mov"></table></div>
+    </div>
+    <div class="panel">
+      <h3>Reduflació: menys producte pel mateix preu o més</h3>
+      <div id="redu"></div>
+    </div>
+    <div class="two">
+      <div class="panel"><h3>Han baixat</h3><div id="baixades"></div></div>
+      <div class="panel"><h3>Han pujat</h3><div id="pujades"></div></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-supermercats" hidden>
+    <div>
+      <h2>Els meus supermercats</h2>
+      <p class="lead">Tria els supermercats que tens a prop. Només compararem aquests a tota l'aplicació.</p>
+    </div>
+    <div class="panel" id="sups"></div>
+  </section>
+
+  <p class="legal" id="legal"></p>
+</main>
+
+<script>
+const D = __DATA__;
+const SUPS = ["Mercadona", "Bon Àrea", "Dia", "Bon Preu / Esclat", "Carrefour"];
+const SNOM = ["Mercadona", "bonÀrea", "Dia", "Bonpreu", "Carrefour"];
+const CATS = {iogurt:"Iogurts",llet:"Llet",beguda_vegetal:"Begudes vegetals",formatge:"Formatges",embotit:"Embotits",carn:"Carn",peix:"Peix",marisc:"Marisc",ous:"Ous",mantequilla:"Mantega",pasta:"Pasta",arros:"Arròs",llegum:"Llegums",cereals:"Cereals",farina:"Farina",sucre:"Sucre",oli:"Oli",vinagre:"Vinagre",tomaquet_conserva:"Tomàquet",conserva:"Conserves",sopa:"Sopes i brous",condiment:"Condiments",salsa:"Salses",melmelada:"Melmelades",mel:"Mel",pa:"Pa",brioixeria:"Brioixeria",galeta:"Galetes",xocolata:"Xocolata",snack:"Snacks",fruit_sec:"Fruits secs",congelat:"Congelats",verdura:"Verdura",fruita:"Fruita",cafe:"Cafè",te:"Te i infusions",aigua:"Aigua",refresc:"Refrescos",suc:"Sucs",cervesa:"Cervesa",vi:"Vi",licor:"Licors",neteja_llar:"Neteja de la llar",higiene_personal:"Higiene",cura_personal:"Cura personal",bolquer:"Bolquers",mascota:"Mascotes",parafarmacia:"Parafarmàcia",altra:"Altres"};
+// Seccions com les dels supermercats; cada secció agrupa categories del normalitzador
+const SECCIONS = [
+  ["Frescos", ["fruita","verdura","carn","peix","marisc","ous","embotit","pa"]],
+  ["Làctics", ["llet","iogurt","formatge","mantequilla","beguda_vegetal"]],
+  ["Despensa", ["oli","vinagre","pasta","arros","llegum","farina","sucre","conserva","tomaquet_conserva","sopa","salsa","condiment","melmelada","mel","cereals"]],
+  ["Dolços i snacks", ["galeta","xocolata","brioixeria","snack","fruit_sec"]],
+  ["Begudes", ["aigua","refresc","suc","cervesa","vi","licor","cafe","te"]],
+  ["Congelats", ["congelat"]],
+  ["Neteja", ["neteja_llar"]],
+  ["Higiene i cura", ["higiene_personal","cura_personal","parafarmacia"]],
+  ["Nadons", ["bolquer"]],
+  ["Mascotes", ["mascota"]],
+  ["Altres", ["altra"]]
+];
+const UNIT = {"€/l": "l", "€/kg": "kg", "€/u": "u"};
+// Cistella bàsica de marca blanca: [categoria, producte, variant, quantitat, etiqueta]
+const CISTELLA = [
+  ["llet","llet","sencera",6,"Llet sencera, 6 l"],
+  ["ous","ous","mida m",12,"Ous mida M, 12 u"],
+  ["oli","oli d'oliva","verge extra",1,"Oli d'oliva verge extra, 1 l"],
+  ["arros","arròs","llarg",1,"Arròs llarg, 1 kg"],
+  ["pasta","espaguetis","",1,"Espaguetis, 1 kg"],
+  ["tomaquet_conserva","tomàquet triturat","",0.8,"Tomàquet triturat, 800 g"],
+  ["cafe","cafè mòlt","natural",0.25,"Cafè mòlt natural, 250 g"],
+  ["pa","pa de motlle","",0.7,"Pa de motlle, 700 g"],
+  ["iogurt","iogurt grec","natural",0.5,"Iogurt grec natural, 500 g"],
+  ["higiene_personal","gel de bany","",1,"Gel de bany, 1 l"]
+];
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const num = (v, d) => v.toLocaleString("ca-ES", {minimumFractionDigits: d, maximumFractionDigits: d});
+const eur = v => num(v, 2) + " €";
+const upu = (v, u) => num(v, v < 1 ? 3 : 2) + " " + u;
+const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+const norm = s => (s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+
+// Grups (producte comparable) i productes reals de cada supermercat
+const G = D.G.map((g, i) => ({i, mb: g[0] === 1, cat: g[1], marca: g[2], prod: g[3], variant: g[4], unit: g[5], items: []}));
+const P = D.P.map((p, i) => ({i, s: p[0], nom: p[1], preu: p[2], qty: p[3], gid: p[4], pu: p[5]}));
+P.forEach(p => { if (p.gid >= 0) G[p.gid].items.push(p); });
+P.forEach(p => {
+  const g = G[p.gid];
+  p.text = norm(p.nom + " " + (g ? [g.prod, g.variant, g.marca, CATS[g.cat] || ""].join(" ") : ""));
+});
+
+const state = {
+  nomesMb: store.get("cp.nomesMb", false),
+  compacte: store.get("cp.compacte", false),
+  sups: store.get("cp.sups", [true, true, true, true, true]),
+  sec: null, cat: null, q: "", limit: 24, fmt: {},
+  llista: store.get("cp.llista2", null)
+};
+function findGroup(c) {
+  const g = G.find(g => g.mb && g.cat === c[0] && g.prod === c[1] && (g.variant || "") === c[2]);
+  return g ? g.i : null;
+}
+if (!state.llista) state.llista = {exemple: true, items: CISTELLA.map(c => [findGroup(c), c[3]]).filter(x => x[0] !== null)};
+
+// Millor producte de cada supermercat dins d'un grup (opcionalment, només els que coincideixen amb la cerca)
+function bestPerSup(g, nomesAquests) {
+  const best = {};
+  (nomesAquests || g.items).forEach(p => {
+    if (!state.sups[p.s] || p.pu === null) return;
+    if (!best[p.s] || p.pu < best[p.s].pu) best[p.s] = p;
+  });
+  return Object.values(best).sort((a, b) => a.pu - b.pu);
+}
+function title(g) { return cap(g.prod) + (g.variant ? " " + g.variant : ""); }
+function subtitle(g) {
+  if (g.mb) return "Marca blanca";
+  return g.marca || "";
+}
+const supDot = s => `<span class="dot" style="background:var(--s${s})"></span>`;
+
+// ── Cercador ──
+function catOk(g) {
+  if (state.cat) return g.cat === state.cat;
+  if (state.sec !== null) return SECCIONS[state.sec][1].includes(g.cat);
+  return true;
+}
+function results() {
+  const q = norm(state.q).split(/\s+/).filter(Boolean);
+  if (!q.length) {
+    // Sense cerca: productes que es poden comparar en 2 o més supermercats
+    return G.filter(g => g.items.length && (!state.nomesMb || g.mb) && catOk(g))
+      .map(g => ({g, cand: g.items.filter(p => state.sups[p.s] && p.pu !== null)}))
+      .filter(r => new Set(r.cand.map(p => p.s)).size >= 2)
+      .sort((a, b) => new Set(b.cand.map(p => p.s)).size - new Set(a.cand.map(p => p.s)).size);
+  }
+  // Amb cerca: es busca al nom real de cada producte (model inclòs, p. ex. "Qualità Oro")
+  const perGrup = new Map();
+  P.forEach(p => {
+    if (p.gid < 0 || p.pu === null || !state.sups[p.s] || !q.every(w => p.text.includes(w))) return;
+    const g = G[p.gid];
+    if ((state.nomesMb && !g.mb) || !catOk(g)) return;
+    if (!perGrup.has(g.i)) perGrup.set(g.i, []);
+    perGrup.get(g.i).push(p);
+  });
+  return [...perGrup.entries()].map(([gi, cand]) => ({g: G[gi], cand}))
+    .sort((a, b) => new Set(b.cand.map(p => p.s)).size - new Set(a.cand.map(p => p.s)).size);
+}
+
+// Formats: la quantitat del paquet surt del preu i del preu per unitat (5 l, 1 l, 250 g...).
+// Es comparen paquets de la mateixa mida; "Tots" compara per litre, quilo o unitat.
+function amountOf(p) { return p.preu / p.pu; }
+function fmtLabel(a, unit) {
+  const u = UNIT[unit] || "u";
+  if (u === "u") return num(a, a % 1 ? 1 : 0) + " u";
+  if (a < 1) return num(a * 1000, 0) + (u === "l" ? " ml" : " g");
+  return num(a, a % 1 ? 2 : 0).replace(/,?0+$/, "") + " " + u;
+}
+function packLabel(f, unit) {
+  // Per als packs (12 x 330 ml) es fa servir el format escrit pel supermercat
+  const pk = f.ps.map(p => (p.qty || "").trim()).filter(q => /\d\s*x\s*\d/i.test(q));
+  if (pk.length) return pk.sort((a, b) => pk.filter(x => x === b).length - pk.filter(x => x === a).length)[0];
+  return fmtLabel(f.a, unit);
+}
+function formats(cand) {
+  const ord = [...cand].sort((a, b) => amountOf(a) - amountOf(b));
+  const fs = [];
+  ord.forEach(p => {
+    const a = amountOf(p), f = fs.find(f => Math.abs(f.a - a) / f.a < 0.03);
+    if (f) f.ps.push(p); else fs.push({a, ps: [p]});
+  });
+  fs.forEach(f => {
+    const best = {};
+    f.ps.forEach(p => { if (!best[p.s] || p.preu < best[p.s].preu) best[p.s] = p; });
+    f.best = Object.values(best).sort((x, y) => x.preu - y.preu);
+  });
+  return fs;
+}
+function defaultFormat(fs) {
+  // El format que tenen més supermercats; si empaten, el més petit
+  return fs.reduce((m, f, k) => f.best.length > fs[m].best.length ? k : m, 0);
+}
+function view(r) {
+  const fs = formats(r.cand);
+  let sel = state.fmt[r.g.i];
+  if (sel === undefined || (sel !== "tots" && !fs[sel])) sel = fs.length > 1 && fs[defaultFormat(fs)].best.length < 2 ? "tots" : defaultFormat(fs);
+  const ps = sel === "tots" ? bestPerSup(r.g, r.cand) : fs[sel].best;
+  return {fs, sel, ps};
+}
+function card(r) {
+  const {g} = r, u = UNIT[g.unit] || "u", {fs, sel, ps} = view(r);
+  const perUnit = sel === "tots";
+  const key = p => perUnit ? p.pu : p.preu;
+  const min = key(ps[0]), max = key(ps[ps.length - 1]);
+  const estalvi = max > 0 ? Math.round((max - min) / max * 100) : 0;
+  const inList = state.llista.items.some(x => x[0] === g.i);
+  const supsAll = new Set(r.cand.map(p => p.s));
+  const falten = perUnit ? [] : [...supsAll].filter(s => !ps.some(p => p.s === s));
+  const chips = fs.length > 1 ? `<div class="fmts">${fs.map((f, k) => `<button class="fchip" data-g="${g.i}" data-f="${k}" aria-pressed="${sel === k}">${packLabel(f, g.unit)}</button>`).join("")}
+      <button class="fchip" data-g="${g.i}" data-f="tots" aria-pressed="${perUnit}">Tots, per ${u}</button></div>` : "";
+  return `<article class="card">
+    <div class="card-head">
+      <div class="card-title">${esc(title(g))}<small>${esc(subtitle(g))}</small></div>
+      <span class="tag ${g.mb ? "mb" : "mc"}">${g.mb ? "Marca blanca" : "Marca"}</span>
+    </div>
+    ${chips}
+    <div class="prices">${ps.map((p, k) => `
+      <div class="prow2 ${k === 0 && ps.length > 1 ? "best" : ""}">
+        <span class="sname">${supDot(p.s)}${SNOM[p.s]}</span>
+        <span class="ppack">${eur(p.preu)}</span>
+        <span class="pnom" title="${esc(p.nom)}">${esc(p.nom)}</span>
+        <span class="punit">${esc(p.qty || fmtLabel(amountOf(p), g.unit))} · ${upu(p.pu, g.unit)}</span>
+      </div>`).join("")}
+    </div>
+    ${falten.length ? `<p class="meta">Sense aquest format: ${falten.map(s => SNOM[s]).join(", ")}</p>` : ""}
+    <div class="card-foot">
+      <span class="save">${ps.length < 2 ? `Només a ${SNOM[ps[0].s]}${perUnit ? "" : " en aquest format"}` :
+        perUnit ? (estalvi > 0 ? `${SNOM[ps[0].s]} és un ${estalvi}% més barat per ${u}` : `Mateix preu per ${u}`) :
+        (max > min ? `${SNOM[ps[0].s]}: estalvies ${eur(max - min)} per paquet` : "Mateix preu")}</span>
+      <button class="btn ${inList ? "ghost" : ""}" data-add="${g.i}" ${inList ? "disabled" : ""}>${inList ? "A la llista" : "+ Llista"}</button>
+    </div>
+  </article>`;
+}
+function row(r) {
+  const {g} = r, {sel, ps} = view(r), b = ps[0];
+  const inList = state.llista.items.some(x => x[0] === g.i);
+  const parts = [SNOM[b.s], esc(b.qty || fmtLabel(amountOf(b), g.unit)), `<b class="good">${eur(b.preu)}</b>`, upu(b.pu, g.unit),
+    ps.length > 1 ? `${ps.length} súpers${sel === "tots" ? "" : " amb aquest format"}` : ""];
+  return `<div class="crow">
+    <div class="cmain"><b>${esc(title(g))}</b> <span class="meta">${esc(subtitle(g))}</span>
+      <div class="meta cline">${supDot(b.s)}${parts.filter(Boolean).map(x => `<span>${x}</span>`).join("<span>·</span>")}</div></div>
+    <button class="btn small ${inList ? "ghost" : ""}" data-add="${g.i}" ${inList ? "disabled" : ""} aria-label="Afegeix a la llista">${inList ? "✓" : "+"}</button>
+  </div>`;
+}
+function renderCercar() {
+  const rs = results();
+  $("#lead-cercar").textContent = `${P.length.toLocaleString("ca-ES")} productes de ${SUPS.length} supermercats. Es comparen paquets de la mateixa mida; amb «Tots» compares formats diferents pel preu per litre, quilo o unitat.`;
+  $("#cats").innerHTML = `<div class="chips">` +
+    `<button class="chip" aria-pressed="${state.sec === null}" data-sec="">Tot</button>` +
+    SECCIONS.map(([n], k) => `<button class="chip" aria-pressed="${state.sec === k}" data-sec="${k}">${n}</button>`).join("") + `</div>` +
+    (state.sec !== null && SECCIONS[state.sec][1].length > 1 ? `<div class="chips sub">` +
+      `<button class="chip" aria-pressed="${!state.cat}" data-cat="">Tot ${SECCIONS[state.sec][0].toLowerCase()}</button>` +
+      SECCIONS[state.sec][1].map(c => `<button class="chip" aria-pressed="${state.cat === c}" data-cat="${c}">${CATS[c]}</button>`).join("") + `</div>` : "");
+  const nf = n => n.toLocaleString("ca-ES"), nprod = rs.reduce((n, r) => n + r.cand.length, 0);
+  $("#resum").textContent = !rs.length ? "" : state.q.trim()
+    ? `${nf(rs.length)} resultats${state.nomesMb ? " de marca blanca" : ""} (${nf(nprod)} productes)`
+    : `${nf(rs.length)} comparacions${state.nomesMb ? " de marca blanca" : ""} entre 2 o més supermercats, amb ${nf(nprod)} dels ${nf(P.length)} productes. La resta només es ven a un supermercat: els trobaràs amb el cercador.`;
+  $("#resultats").className = state.compacte ? "clist" : "grid";
+  $("#resultats").innerHTML = rs.length ? rs.slice(0, state.limit).map(state.compacte ? row : card).join("") :
+    `<div class="empty"><h3>Cap resultat</h3><p class="meta">Prova amb una altra paraula, treu el filtre de categoria o activa més supermercats.</p></div>`;
+  $("#mes").hidden = rs.length <= state.limit;
+  $("#compacte").checked = state.compacte;
+}
+
+// ── Marca blanca ──
+function renderMarcaBlanca() {
+  const wins = [0, 0, 0, 0, 0], perCat = {};
+  let total = 0;
+  G.forEach(g => {
+    if (!g.mb || !g.items.length) return;
+    const ps = bestPerSup(g);
+    if (ps.length < 2 || ps[ps.length - 1].pu > ps[0].pu * 2.5) return;
+    total++;
+    wins[ps[0].s]++;
+    (perCat[g.cat] = perCat[g.cat] || [0, 0, 0, 0, 0, 0]);
+    perCat[g.cat][ps[0].s]++; perCat[g.cat][5]++;
+  });
+  $("#rank-meta").textContent = `Vegades que cada supermercat és el més barat per quilo o litre, sobre ${total.toLocaleString("ca-ES")} productes de marca blanca comparats.`;
+  const ordre = [0, 1, 2, 3, 4].filter(s => state.sups[s]).sort((a, b) => wins[b] - wins[a]);
+  const maxW = Math.max(1, ...wins);
+  $("#rank").innerHTML = ordre.map((s, k) => `<div class="rank-row"><span class="n">${k + 1}</span><span class="sname">${supDot(s)}${SNOM[s]}</span>
+    <span class="bar"><i style="width:${wins[s] / maxW * 100}%;background:var(--s${s})"></i></span><span class="v">${Math.round(wins[s] / Math.max(1, total) * 100)}%</span></div>`).join("");
+  const tot = [0, 0, 0, 0, 0], falta = [0, 0, 0, 0, 0];
+  CISTELLA.forEach(c => {
+    const gi = findGroup(c); if (gi === null) return;
+    const best = {}; bestPerSup(G[gi]).forEach(p => best[p.s] = p);
+    [0, 1, 2, 3, 4].forEach(s => { if (best[s]) tot[s] += best[s].pu * c[3]; else falta[s]++; });
+  });
+  const vis = [0, 1, 2, 3, 4].filter(s => state.sups[s]);
+  const complets = vis.filter(s => falta[s] === 0);
+  const guanya = complets.length ? complets.reduce((a, b) => tot[b] < tot[a] ? b : a) : null;
+  $("#cistella").innerHTML = `<h3>Cistella bàsica de marca blanca</h3>
+    <p class="meta">${CISTELLA.map(c => c[4]).join(" · ")}</p>
+    ${vis.sort((a, b) => (falta[a] - falta[b]) || (tot[a] - tot[b])).map(s => `<div class="tline ${s === guanya ? "win" : ""}">
+      <span class="sname">${supDot(s)}${SNOM[s]}${falta[s] ? ` <span class="miss">falten ${falta[s]}</span>` : ""}</span><span>${eur(tot[s])}</span></div>`).join("")}`;
+  const cats = Object.entries(perCat).filter(([c, v]) => v[5] >= 8 && c !== "altra").sort((a, b) => b[1][5] - a[1][5]).slice(0, 14);
+  $("#taula-cat").innerHTML = `<thead><tr><th>Categoria</th><th>Més barat</th><th>Comparats</th></tr></thead><tbody>` +
+    cats.map(([c, v]) => { const s = [0, 1, 2, 3, 4].reduce((a, b) => v[b] > v[a] ? b : a);
+      return `<tr><td>${CATS[c] || c}</td><td><span class="sname">${supDot(s)}${SNOM[s]} · ${Math.round(v[s] / v[5] * 100)}%</span></td><td>${v[5]}</td></tr>`; }).join("") + `</tbody>`;
+  $("#marques").innerHTML = SUPS.map((s, k) => `<div class="brand-row"><b><span class="sname">${supDot(k)}${SNOM[k]}</span></b><span class="meta">${(D.marques[s] || []).map(esc).join(" · ")}</span></div>`).join("");
+}
+
+// ── Llista ──
+function renderLlista() {
+  const items = state.llista.items;
+  $("#llista-titol").textContent = state.llista.exemple ? "Llista d'exemple" : "Productes";
+  $("#llista").innerHTML = items.length ? items.map(([gi, q], k) => { const g = G[gi], u = UNIT[g.unit] || "u";
+    const b = bestPerSup(g)[0];
+    return `<div class="litem"><div><b>${esc(title(g))}</b><div class="meta">${esc(subtitle(g))}${b ? ` · des de ${eur(b.preu)} (${esc(b.qty)}) a ${SNOM[b.s]}` : ""}</div></div>
+      <div class="lctl"><div class="qty"><button data-q="${k}" data-d="-1" aria-label="Menys">−</button><span>${num(q, q % 1 ? 2 : 0)} ${u}</span><button data-q="${k}" data-d="1" aria-label="Més">+</button></div>
+      <button class="del" data-del="${k}" aria-label="Treu de la llista">✕</button></div></div>`; }).join("") +
+    (state.llista.exemple ? `<p class="meta">És una llista d'exemple. Pots treure'n productes amb ✕ o afegir-ne des del cercador.</p>` : "")
+    : `<div class="empty"><h3>La llista és buida</h3><p class="meta">Busca un producte al cercador i prem «+ Llista».</p></div>`;
+  const vis = [0, 1, 2, 3, 4].filter(s => state.sups[s]);
+  const tot = [0, 0, 0, 0, 0], falta = [0, 0, 0, 0, 0];
+  items.forEach(([gi, q]) => { const best = {}; bestPerSup(G[gi]).forEach(p => best[p.s] = p);
+    [0, 1, 2, 3, 4].forEach(s => { if (best[s]) tot[s] += best[s].pu * q; else falta[s]++; }); });
+  const complets = vis.filter(s => falta[s] === 0);
+  const guanya = complets.length ? complets.reduce((a, b) => tot[b] < tot[a] ? b : a) : null;
+  const pitjor = complets.length ? complets.reduce((a, b) => tot[b] > tot[a] ? b : a) : null;
+  $("#tiquet").innerHTML = items.length ? `<h3>Total a cada supermercat</h3>
+    <p class="meta">${items.length} productes${guanya !== null && pitjor !== guanya ? ` · estalvi de ${eur(tot[pitjor] - tot[guanya])} triant ${SNOM[guanya]}` : ""}</p>
+    ${vis.sort((a, b) => (falta[a] - falta[b]) || (tot[a] - tot[b])).map(s => `<div class="tline ${s === guanya ? "win" : ""}">
+      <span class="sname">${supDot(s)}${SNOM[s]}${falta[s] ? ` <span class="miss">falten ${falta[s]}</span>` : ""}</span><span>${eur(tot[s])}</span></div>`).join("")}
+    <p class="meta">Calculat amb el preu per quilo o litre de cada supermercat per a la quantitat que has posat.</p>` : `<h3>Total</h3><p class="meta">Afegeix productes per veure el total.</p>`;
+}
+
+// ── Ofertes ──
+function renderOfertes() {
+  const O = D.ofertes, f = d => new Date(d).toLocaleDateString("ca-ES", {day: "numeric", month: "numeric"});
+  const idx = n => SUPS.indexOf(n);
+  const visible = x => state.sups[idx(x[0])];
+  $("#lead-ofertes").textContent = `Canvis de la setmana del ${f(O.dates[1])} respecte de l'anterior, segons l'històric de preus. Només productes amb el mateix nom les dues setmanes.`;
+  $("#taula-mov").innerHTML = `<thead><tr><th>Supermercat</th><th>Pugen</th><th>Baixen</th><th>Format</th></tr></thead><tbody>` +
+    SUPS.map((s, k) => [s, k]).filter(([s, k]) => state.sups[k]).map(([s, k]) => { const v = O.stats[s] || [0, 0, 0];
+      return `<tr><td><span class="sname">${supDot(k)}${SNOM[k]}</span></td><td>${v[0].toLocaleString("ca-ES")}</td><td>${v[1].toLocaleString("ca-ES")}</td><td>${v[2].toLocaleString("ca-ES")}</td></tr>`; }).join("") + `</tbody>`;
+  const mov = (x, cls, extra) => `<div class="mov"><span class="nom">${esc(x[1])}</span><span class="pct ${cls}">${extra}</span>
+    <span class="det">${supDot(idx(x[0]))}${SNOM[idx(x[0])]} · ${eur(x[2])} → ${eur(x[3])}</span></div>`;
+  const redu = O.reduflacio.filter(visible);
+  $("#redu").innerHTML = redu.length ? redu.map(x => `<div class="mov"><span class="nom">${esc(x[1])}</span><span class="pct up">+${num(x[6], 1)}% per unitat</span>
+    <span class="det">${supDot(idx(x[0]))}${SNOM[idx(x[0])]} · ${esc(x[4])} a ${eur(x[2])} → ${esc(x[5])} a ${eur(x[3])}</span></div>`).join("")
+    : `<p class="meta">Aquesta setmana no n'hem detectat cap.</p>`;
+  $("#baixades").innerHTML = O.baixades.filter(visible).slice(0, 25).map(x => mov(x, "down", num(x[4], 1) + "%")).join("");
+  $("#pujades").innerHTML = O.pujades.filter(visible).slice(0, 25).map(x => mov(x, "up", "+" + num(x[4], 1) + "%")).join("");
+}
+
+// ── Supermercats ──
+function renderSups() {
+  const n = [0, 1, 2, 3, 4].map(s => P.filter(p => p.s === s).length);
+  $("#sups").innerHTML = SUPS.map((s, k) => `<div class="sup-toggle"><span><b class="sname">${supDot(k)}${SNOM[k]}</b><span class="meta">${n[k].toLocaleString("ca-ES")} productes</span></span>
+    <label class="switch" for="sup${k}"><input type="checkbox" id="sup${k}" data-sup="${k}" ${state.sups[k] ? "checked" : ""}> ${state.sups[k] ? "Inclòs" : "Exclòs"}</label></div>`).join("");
+}
+
+// ── Navegació ──
+const VIEWS = ["cercar", "marca-blanca", "llista", "ofertes", "supermercats"];
+function show(v) {
+  if (!VIEWS.includes(v)) v = "cercar";
+  VIEWS.forEach(x => { $("#v-" + x).hidden = x !== v; });
+  document.querySelectorAll("nav.tabs button").forEach(b => b.setAttribute("aria-current", b.dataset.v === v ? "page" : "false"));
+  ({cercar: renderCercar, "marca-blanca": renderMarcaBlanca, llista: renderLlista, ofertes: renderOfertes, supermercats: renderSups}[v])();
+  state.view = v;
+}
+function saveList() { store.set("cp.llista2", state.llista); }
+
+document.querySelector("nav.tabs").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { show(b.dataset.v); window.scrollTo(0, 0); } });
+let tq; $("#q").addEventListener("input", e => { clearTimeout(tq); tq = setTimeout(() => { state.q = e.target.value; state.limit = 24; renderCercar(); }, 120); });
+$("#cats").addEventListener("click", e => {
+  const s = e.target.closest("[data-sec]");
+  if (s) { state.sec = s.dataset.sec === "" ? null : +s.dataset.sec; state.cat = null; state.limit = 24; renderCercar(); return; }
+  const b = e.target.closest("[data-cat]"); if (b) { state.cat = b.dataset.cat || null; state.limit = 24; renderCercar(); }
+});
+$("#mes").addEventListener("click", () => { state.limit += 24; renderCercar(); });
+$("#compacte").addEventListener("change", e => { state.compacte = e.target.checked; store.set("cp.compacte", state.compacte); renderCercar(); });
+$("#resultats").addEventListener("click", e => {
+  const f = e.target.closest("[data-f]");
+  if (f) { state.fmt[+f.dataset.g] = f.dataset.f === "tots" ? "tots" : +f.dataset.f; renderCercar(); return; }
+  const b = e.target.closest("[data-add]"); if (!b) return;
+  if (state.llista.exemple) state.llista = {exemple: false, items: []};
+  const g = G[+b.dataset.add];
+  state.llista.items.push([g.i, 1]);
+  saveList(); renderCercar();
+});
+$("#llista").addEventListener("click", e => {
+  const del = e.target.closest("[data-del]");
+  if (del) { state.llista.items.splice(+del.dataset.del, 1); state.llista.exemple = false; saveList(); renderLlista(); return; }
+  const b = e.target.closest("[data-q]"); if (!b) return;
+  const k = +b.dataset.q, item = state.llista.items[k], g = G[item[0]];
+  const pas = g.unit === "€/u" ? 1 : (item[1] < 1 || (item[1] === 1 && +b.dataset.d < 0) ? 0.25 : 0.5);
+  item[1] = Math.round((item[1] + pas * +b.dataset.d) * 100) / 100;
+  if (item[1] <= 0) state.llista.items.splice(k, 1);
+  state.llista.exemple = false;
+  saveList(); renderLlista();
+});
+$("#nomesMb").checked = state.nomesMb;
+$("#nomesMb").addEventListener("change", e => { state.nomesMb = e.target.checked; store.set("cp.nomesMb", state.nomesMb); state.limit = 24; show(state.view); });
+$("#sups").addEventListener("change", e => {
+  const c = e.target.closest("[data-sup]"); if (!c) return;
+  state.sups[+c.dataset.sup] = c.checked;
+  if (!state.sups.some(Boolean)) { state.sups[+c.dataset.sup] = true; c.checked = true; }
+  store.set("cp.sups", state.sups); renderSups();
+});
+const dataTxt = new Date(D.data).toLocaleDateString("ca-ES", {day: "numeric", month: "long", year: "numeric"});
+$("#legal").textContent = `Prototip amb dades reals. Preus de les botigues en línia de cada supermercat, consultats el ${dataTxt}; el preu de la botiga física pot ser diferent. Les comparacions de marca blanca són de productes equivalents, no idèntics.`;
+show((location.hash || "").slice(1));
+
+</script>
+
+
