@@ -61,7 +61,7 @@ id | producte | marca | supermercat | preu | quantitat | envas | data | oferta |
 ```
 - `oferta` (des de la cadena del 04/01/2027, INCIDENCIES item 25): text de l'oferta que anuncia la web
   ("Abans 7,99€", "3x2", "Oferta CLUB Dia ..."), buit si no n'hi ha. `preu_anterior`: el preu d'abans si
-  la web el dona. El `preu` continua sent el de la web. bonÀrea no fa ofertes.
+  la web el dona. El `preu` continua sent el de la web. bonÀrea: etiqueta "Baixada preu", sense preu anterior.
 
 Exemples:
 - `quantitat`: 300, 1, 1.5 (valor numèric)
