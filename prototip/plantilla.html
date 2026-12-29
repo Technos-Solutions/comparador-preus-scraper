@@ -143,7 +143,7 @@ th { font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; color:
 .litem:last-child { border-bottom: 0; }
 .qty { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 .qty button { border: 0; background: var(--sunk); width: 32px; height: 32px; font-weight: 700; }
-.qty span { min-width: 64px; text-align: center; font-size: .85rem; font-weight: 600; }
+.qty span { min-width: 36px; text-align: center; font-size: .85rem; font-weight: 600; }
 .brands { display: flex; flex-direction: column; gap: 10px; }
 .brand-row { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; font-size: .88rem; }
 .brand-row b { min-width: 120px; }
@@ -642,7 +642,7 @@ function renderLlista() {
     $("#tiquet").innerHTML = `<h3>Anar a comprar</h3><p class="meta">Afegeix els teus productes habituals per començar.</p>`;
     return;
   }
-  const qty = f => `<div class="qty"><button data-q="${f.k}" data-d="-1" aria-label="Menys">−</button><span>${f.it.q} ${f.it.q === 1 ? "paquet" : "paquets"}</span><button data-q="${f.k}" data-d="1" aria-label="Més">+</button></div>`;
+  const qty = f => `<div class="qty"><button data-q="${f.k}" data-d="-1" aria-label="Menys">−</button><span aria-label="${f.it.q} ${f.it.q === 1 ? "paquet" : "paquets"}">${f.it.q}</span><button data-q="${f.k}" data-d="1" aria-label="Més">+</button></div>`;
   const falten = files.filter(f => f.it.falta);
   if (!comprar) {
     // ── Els meus productes ──
