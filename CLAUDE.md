@@ -52,13 +52,16 @@ Compara el mateix producte entre supermercats normalitzant el nom amb un LLM (no
   - `Preus_Temp`, `Preus_Temp_1`, `Preus_Temp_2` — temporals que fa servir el scraper segons la part
   - `Productes_Normalitzats` — caché del normalitzador v2
   - `Comparacions_v2` — sortida de comparacions de preus normalitzades
-- Google Sheet a part: **"Comparador_Preus_Historic"** (des del 20/10/2026, compartit amb el compte de servei), pestanya `Historic_Preus` — històric de preus des del 19/10/2026 (`historic_preus.py`, pas previ del workflow `normalitzador_v3.yml`): només una fila `data | supermercat | producte | preu | quantitat | envas` quan un producte apareix o li canvia el preu o el format. Va a part perquè és l'única dada que creix cada setmana (el full principal és al ~55% del límit de 10 milions de cel·les)
+- Google Sheet a part: **"Comparador_Preus_Historic"** (des del 20/10/2026, compartit amb el compte de servei), pestanya `Historic_Preus` — històric de preus des del 19/10/2026 (`historic_preus.py`, pas previ del workflow `normalitzador_v3.yml`): només una fila `data | supermercat | producte | preu | quantitat | envas | oferta` quan un producte apareix o li canvia el preu o el format (la columna `oferta` des del 04/01/2027). Va a part perquè és l'única dada que creix cada setmana (el full principal és al ~55% del límit de 10 milions de cel·les)
 - Autenticació: Service Account de Google (secrets de GitHub Actions)
 
 ## Camps de cada producte
 ```
-id | producte | marca | supermercat | preu | quantitat | envas | data
+id | producte | marca | supermercat | preu | quantitat | envas | data | oferta | preu_anterior
 ```
+- `oferta` (des de la cadena del 04/01/2027, INCIDENCIES item 25): text de l'oferta que anuncia la web
+  ("Abans 7,99€", "3x2", "Oferta CLUB Dia ..."), buit si no n'hi ha. `preu_anterior`: el preu d'abans si
+  la web el dona. El `preu` continua sent el de la web. bonÀrea no fa ofertes.
 
 Exemples:
 - `quantitat`: 300, 1, 1.5 (valor numèric)

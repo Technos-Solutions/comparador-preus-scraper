@@ -47,7 +47,7 @@ print("✅ Connectat a Google Sheets")
 # d'abans si la web el dona). El 'preu' continua sent el que mostra la web. D'on surt a cada
 # supermercat (diagnostic debug_ofertes.py, 05/12):
 #   - Mercadona: price_instructions.previous_unit_price de l'API ("Baixada de preu"; no fa promocions)
-#   - bonÀrea: etiqueta "Baixada preu" (span.ico-low-price), sense preu anterior
+#   - bonÀrea: no fa ofertes (camps buits)
 #   - Dia: search-product-card-dia-club + product-special-offer-promotion ("Oferta CLUB Dia SOLO 1,96 EUR...", "Oferta
 #     Exclusiva online 2a UD 50%..."). Amb Club Dia el preu de la web ja es el de la targeta
 #   - Carrefour: atribut app_strikethrough_price (preu ratllat) i etiquetes .badge__name
@@ -56,6 +56,9 @@ print("✅ Connectat a Google Sheets")
 #     descompte"...). El PUT de l'API no porta les ofertes: per a la resta de productes es fa servir
 #     la seccio Ofertes de la web (llista d'ids de cada tipus d'oferta).
 # Les promocions de quantitat (2a unitat, 3x2, lots) no canvien el preu d'una unitat.
+# Criteri del David (desembre 2026): una oferta es el que la web anuncia; un preu que baixa sense anunci
+# no es una oferta. Les bonificacions de Bon Preu, l'"Acumula" de Carrefour i l'"Envio Gratis" es desen
+# (es el text de la web) pero l'aplicacio no les mostra: no son un millor preu.
 def a_preu(valor):
     """'7,99€', '  16.75', '1.234,50 €' -> float; None si no hi ha cap preu"""
     if valor is None:
@@ -408,10 +411,9 @@ class BonAreaScraper:
                 preu = float(preu_text)
                 quantitat = prod.find_element(By.CSS_SELECTOR, 'div.weight').get_attribute('innerText').strip()
                 if nom and preu > 0:
-                    baixada = prod.find_elements(By.CSS_SELECTOR, 'span.ico-low-price')
-                    oferta = text_net(baixada[0].get_attribute('innerText')) or 'Baixada preu' if baixada else ''
+                    # bonÀrea no fa ofertes (l'etiqueta "Baixada preu" d'alguns productes no es una oferta)
                     extrets.append({'producte': nom, 'marca': 'bonÀrea', 'supermercat': 'Bon Àrea', 'preu': preu, 'quantitat': quantitat, 'envas': '',
-                                    'oferta': oferta, 'preu_anterior': ''})
+                                    'oferta': '', 'preu_anterior': ''})
             except:
                 continue
         return extrets

@@ -124,6 +124,21 @@ Quan se'n resolgui una, moure-la a "Resoltes" amb la data i el commit, sense esb
     moment de la lectura). La secció d'ofertes és una bona segona font per a Carrefour, bona però tallada
     per a Bon Preu, i pobra per a Dia. Pàgina de revisió per al David (casos B i D, amb marques que es
     desen a la col·lecció `revisio_ofertes`): https://claude.ai/artifact/YTCApmB5SkkBcWzhYUx3bt
+    **29/12: criteris decidits amb el David i codi portat a master** (entra a la cadena del 04/01/2027):
+    - Una oferta és el que la web anuncia (Bon Preu "Abans", Carrefour "Super Precio"/"3x2"/preu ratllat,
+      Mercadona preu ratllat, Dia "Oferta CLUB Dia"/"Oferta Exclusiva online"). Un preu que baixa sense
+      anunci no és una oferta: va a l'apartat "Canvis de preu". bonÀrea no fa ofertes (camps buits).
+    - El preu que compta és el de la web, com fins ara; el millor preu es busca igual.
+    - Promocions de quantitat (NxM, 2a unitat -X%, N unitats a X €): es calcula el preu per unitat i, si és
+      el millor, es marca amb l'etiqueta ("3x2"). A la llista de la compra s'aplica segons la quantitat.
+    - Un sol text, sense icones: "Alguns descomptes només s'apliquen amb la targeta del supermercat". Les
+      ofertes "Només online" (Dia) porten l'avís: l'aplicació és per comprar a la botiga.
+    - No es mostren: bonificacions de Bon Preu i "Acumula" de Carrefour (diners a la targeta, no millor
+      preu), "Envío Gratis". El scraper desa el text tal com és i l'aplicació decideix què mostra.
+    - Interruptor "Només ofertes" al costat de "Només marca blanca".
+    Comprovat amb l'històric: a Dia el preu de la web ja porta el descompte (Magnum pistatxo 4,99 → 4,24,
+    -15% "Exclusiva online"; gnocchis 2,25 → 1,80, -20% Club Dia).
+    Pendent: dimarts 05/01, amb les dades de la cadena, pàgina de prova del prototip amb tot això.
 
 ## Pendents — prioritat mitjana
 
