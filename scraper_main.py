@@ -47,7 +47,7 @@ print("✅ Connectat a Google Sheets")
 # d'abans si la web el dona). El 'preu' continua sent el que mostra la web. D'on surt a cada
 # supermercat (diagnostic debug_ofertes.py, 05/12):
 #   - Mercadona: price_instructions.previous_unit_price de l'API ("Baixada de preu"; no fa promocions)
-#   - bonÀrea: no fa ofertes (camps buits)
+#   - bonÀrea: etiqueta "Baixada preu" (span.ico-low-price), sense preu anterior; molt poques
 #   - Dia: search-product-card-dia-club + product-special-offer-promotion ("Oferta CLUB Dia SOLO 1,96 EUR...", "Oferta
 #     Exclusiva online 2a UD 50%..."). Amb Club Dia el preu de la web ja es el de la targeta
 #   - Carrefour: atribut app_strikethrough_price (preu ratllat) i etiquetes .badge__name
@@ -411,9 +411,12 @@ class BonAreaScraper:
                 preu = float(preu_text)
                 quantitat = prod.find_element(By.CSS_SELECTOR, 'div.weight').get_attribute('innerText').strip()
                 if nom and preu > 0:
-                    # bonÀrea no fa ofertes (l'etiqueta "Baixada preu" d'alguns productes no es una oferta)
+                    # bonÀrea anuncia les rebaixes amb l'etiqueta "Baixada preu" (sense el preu d'abans): com el
+                    # preu ratllat de Mercadona, compta com a oferta (el David, 30/12)
+                    baixada = prod.find_elements(By.CSS_SELECTOR, 'span.ico-low-price')
+                    oferta = (text_net(baixada[0].get_attribute('innerText')) or 'Baixada preu') if baixada else ''
                     extrets.append({'producte': nom, 'marca': 'bonÀrea', 'supermercat': 'Bon Àrea', 'preu': preu, 'quantitat': quantitat, 'envas': '',
-                                    'oferta': '', 'preu_anterior': ''})
+                                    'oferta': oferta, 'preu_anterior': ''})
             except:
                 continue
         return extrets

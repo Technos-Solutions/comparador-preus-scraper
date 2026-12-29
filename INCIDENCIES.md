@@ -127,7 +127,8 @@ Quan se'n resolgui una, moure-la a "Resoltes" amb la data i el commit, sense esb
     **29/12: criteris decidits amb el David i codi portat a master** (entra a la cadena del 04/01/2027):
     - Una oferta és el que la web anuncia (Bon Preu "Abans", Carrefour "Super Precio"/"3x2"/preu ratllat,
       Mercadona preu ratllat, Dia "Oferta CLUB Dia"/"Oferta Exclusiva online"). Un preu que baixa sense
-      anunci no és una oferta: va a l'apartat "Canvis de preu". bonÀrea no fa ofertes (camps buits).
+      anunci no és una oferta: va a l'apartat "Canvis de preu". bonÀrea: l'etiqueta "Baixada preu" compta
+      com a oferta, igual que el preu ratllat de Mercadona (el David, 30/12); no dona el preu d'abans.
     - El preu que compta és el de la web, com fins ara; el millor preu es busca igual.
     - Promocions de quantitat (NxM, 2a unitat -X%, N unitats a X €): es calcula el preu per unitat i, si és
       el millor, es marca amb l'etiqueta ("3x2"). A la llista de la compra s'aplica segons la quantitat.
