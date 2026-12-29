@@ -42,6 +42,46 @@ sheet = client.open('Comparador_Preus_DB')
 print("✅ Connectat a Google Sheets")
 
 
+# Marca d'oferta (INCIDENCIES item 25, desembre 2026): cada producte porta dos camps mes, 'oferta'
+# (text de la promocio que mostra el supermercat, buit si no n'hi ha) i 'preu_anterior' (el preu
+# d'abans si la web el dona). El 'preu' continua sent el que mostra la web. D'on surt a cada
+# supermercat (diagnostic debug_ofertes.py, 05/12):
+#   - Mercadona: price_instructions.previous_unit_price de l'API ("Baixada de preu"; no fa promocions)
+#   - bonÀrea: no fa ofertes (camps buits)
+#   - Dia: search-product-card-dia-club + product-special-offer-promotion ("Oferta CLUB Dia SOLO 1,96 EUR...", "Oferta
+#     Exclusiva online 2a UD 50%..."). Amb Club Dia el preu de la web ja es el de la targeta
+#   - Carrefour: atribut app_strikethrough_price (preu ratllat) i etiquetes .badge__name
+#     ("Super Precio", "3x2", "2a unidad -50%"...)
+#   - Bon Preu: offers[].description de l'estat de la pagina ("Abans 7,99€", "2a unitat 50% de
+#     descompte"...). El PUT de l'API no porta les ofertes: per a la resta de productes es fa servir
+#     la seccio Ofertes de la web (llista d'ids de cada tipus d'oferta).
+# Les promocions de quantitat (2a unitat, 3x2, lots) no canvien el preu d'una unitat.
+# Criteri del David (desembre 2026): una oferta es el que la web anuncia; un preu que baixa sense anunci
+# no es una oferta. Les bonificacions de Bon Preu, l'"Acumula" de Carrefour i l'"Envio Gratis" es desen
+# (es el text de la web) pero l'aplicacio no les mostra: no son un millor preu.
+def a_preu(valor):
+    """'7,99€', '  16.75', '1.234,50 €' -> float; None si no hi ha cap preu"""
+    if valor is None:
+        return None
+    if isinstance(valor, (int, float)):
+        return float(valor) if valor > 0 else None
+    m = re.search(r'\d+(?:[.,]\d+)*', str(valor))
+    if not m:
+        return None
+    text = m.group(0)
+    if ',' in text:
+        text = text.replace('.', '').replace(',', '.')
+    try:
+        numero = float(text)
+    except ValueError:
+        return None
+    return numero if numero > 0 else None
+
+
+def text_net(valor, maxim=150):
+    return ' '.join(str(valor or '').split())[:maxim]
+
+
 class GoogleSheetsDB:
     def __init__(self, sheet):
         self.sheet = sheet
@@ -117,13 +157,18 @@ class MercadonaScraper:
                             for prod in sub2.get('products', []):
                                 try:
                                     pi = prod['price_instructions']
+                                    preu = float(pi['unit_price'])
+                                    anterior = a_preu(pi.get('previous_unit_price'))
+                                    anterior = anterior if anterior and anterior > preu else None
                                     productes.append({
                                         'producte': prod['display_name'],
                                         'marca': prod.get('brand') or 'Hacendado',
                                         'supermercat': 'Mercadona',
-                                        'preu': float(pi['unit_price']),
+                                        'preu': preu,
                                         'quantitat': self.calcular_quantitat(pi),
-                                        'envas': prod.get('packaging') or ''
+                                        'envas': prod.get('packaging') or '',
+                                        'oferta': 'Baixada de preu' if anterior else '',
+                                        'preu_anterior': anterior or ''
                                     })
                                 except:
                                     continue
@@ -225,7 +270,23 @@ class DiaScraper:
                     preu_text = preu_text.replace('€', '').replace(',', '.').replace('\xa0', '').strip()
                     preu = float(preu_text)
                     if nom_prod and preu > 0:
-                        self.productes.append({'producte': nom_prod, 'marca': 'Día', 'supermercat': 'Dia', 'preu': preu, 'quantitat': extreure_quantitat(nom_prod), 'envas': ''})
+                        # Promocio (Club Dia, 2a unitat...) i preu ratllat si n'hi ha
+                        oferta, anterior = '', None
+                        try:
+                            # Tipus ("Oferta CLUB Dia" / "Oferta Exclusiva online") + descripcio. Amb Club Dia
+                            # el preu que mostra la web ja es el de la targeta ("SOLO 1,96 EUR")
+                            tipus = card.find_elements(By.CSS_SELECTOR, '[data-test-id="search-product-card-dia-club"]')
+                            promo = card.find_elements(By.CSS_SELECTOR, '[data-test-id="product-special-offer-promotion"]')
+                            oferta = text_net(' '.join(e.get_attribute('innerText') for e in tipus[:1] + promo[:1]))
+                            ratllat = card.find_elements(By.CSS_SELECTOR, '[data-test-id="search-product-card-prices"] [class*="strikethrough"]')
+                            anterior = a_preu(ratllat[0].get_attribute('innerText')) if ratllat else None
+                        except Exception:
+                            pass
+                        anterior = anterior if anterior and anterior > preu else None
+                        if anterior and not oferta:
+                            oferta = 'Preu rebaixat'
+                        self.productes.append({'producte': nom_prod, 'marca': 'Día', 'supermercat': 'Dia', 'preu': preu, 'quantitat': extreure_quantitat(nom_prod), 'envas': '',
+                                               'oferta': oferta, 'preu_anterior': anterior or ''})
                         count += 1
                 except:
                     continue
@@ -350,7 +411,9 @@ class BonAreaScraper:
                 preu = float(preu_text)
                 quantitat = prod.find_element(By.CSS_SELECTOR, 'div.weight').get_attribute('innerText').strip()
                 if nom and preu > 0:
-                    extrets.append({'producte': nom, 'marca': 'bonÀrea', 'supermercat': 'Bon Àrea', 'preu': preu, 'quantitat': quantitat, 'envas': ''})
+                    # bonÀrea no fa ofertes (l'etiqueta "Baixada preu" d'alguns productes no es una oferta)
+                    extrets.append({'producte': nom, 'marca': 'bonÀrea', 'supermercat': 'Bon Àrea', 'preu': preu, 'quantitat': quantitat, 'envas': '',
+                                    'oferta': '', 'preu_anterior': ''})
             except:
                 continue
         return extrets
@@ -644,7 +707,10 @@ class CarrefourScraper:
                 out.push({
                     nom: img ? (img.getAttribute('alt') || '').trim() : '',
                     preu: c.getAttribute('app_price') || '',
-                    link: a ? (a.getAttribute('href') || '') : ''
+                    link: a ? (a.getAttribute('href') || '') : '',
+                    ratllat: c.getAttribute('app_strikethrough_price') || '',
+                    etiquetes: Array.from(c.querySelectorAll('.badge__name'))
+                        .map(b => (b.getAttribute('title') || b.innerText || '').trim()).filter(t => t)
                 });
             });
             return out;
@@ -655,9 +721,15 @@ class CarrefourScraper:
                 if not t['nom'] or not t['preu']:
                     continue
                 preu = self._parse_preu(t['preu'])
+                anterior = a_preu(t.get('ratllat'))
+                anterior = anterior if anterior and anterior > preu else None
+                oferta = ' / '.join(dict.fromkeys(text_net(e, 60) for e in (t.get('etiquetes') or [])))
+                if anterior and not oferta:
+                    oferta = 'Preu rebaixat'
                 productes.append((t['link'] or t['nom'], {
                     'producte': t['nom'], 'marca': 'Carrefour', 'supermercat': 'Carrefour',
-                    'preu': preu, 'quantitat': extreure_quantitat(t['nom']), 'envas': ''
+                    'preu': preu, 'quantitat': extreure_quantitat(t['nom']), 'envas': '',
+                    'oferta': oferta, 'preu_anterior': anterior or ''
                 }))
             except Exception:
                 continue
@@ -855,6 +927,7 @@ class BonPreuEsclatScraper:
         self.capcaleres_api = None
         self.fulles_api = 0
         self.fulles_dom = 0
+        self.ofertes_ids = {}   # productId -> tipus d'oferta (seccio Ofertes de la web)
         # Si no s'especifica filtre, usar totes les categories
         if categories_filtre:
             self.categories_valides = categories_filtre
@@ -1059,13 +1132,23 @@ class BonPreuEsclatScraper:
         nom = (o.get('name') or '').strip()
         if not nom or import_preu <= 0:
             return None
+        # Ofertes: el text de cada promocio ("Abans 7,99€", "2a unitat 50% de descompte"...) nomes ve
+        # a l'estat de la pagina; per als productes del PUT es fa servir la seccio Ofertes
+        textos = [re.sub(r'\.?\s*Clica aquí\.?$', '', text_net(of.get('description'))).strip()
+                  for of in (o.get('offers') or []) if isinstance(of, dict)]
+        oferta = ' / '.join(dict.fromkeys(t for t in textos if t)) or self.ofertes_ids.get(o.get('productId'), '')
+        m = re.search(r'Abans\s*([\d.,]+)\s*€(?!\s*/)', oferta)
+        anterior = a_preu(m.group(1)) if m else None
+        anterior = anterior if anterior and anterior > import_preu else None
         return {
             'producte': nom,
             'marca': (o.get('brand') or '').strip() or 'Bon Preu / Esclat',
             'supermercat': 'Bon Preu / Esclat',
             'preu': import_preu,
             'quantitat': self._format_quantitat(str(format_)),
-            'envas': ''
+            'envas': '',
+            'oferta': oferta,
+            'preu_anterior': anterior or ''
         }
 
     def _productes_de_resposta(self, dades, trobats):
@@ -1169,6 +1252,47 @@ class BonPreuEsclatScraper:
             print(f"      ❌ Error: {e}")
         return count
 
+    def carregar_ofertes(self):
+        """Llegeix la seccio Ofertes de la web (Preu rebaixat, 2es unitats amb descompte, Unitats regal,
+        Lots Estalvi, Bonificacions...) i guarda quin tipus d'oferta te cada producte (productId). Nomes
+        es llegeixen els ids de cada fulla (estat de la pagina), sense demanar el detall a l'API.
+        Si falla, el scraper continua igual (nomes es perd la marca dels productes del PUT)."""
+        try:
+            self.driver.get(self.base_url)
+            time.sleep(4)
+            links = self.driver.execute_script("""return Array.from(document.querySelectorAll('a[href*="/categories/"]'))
+                .map(a => a.href.split('?')[0])""")
+            arrel = next((h for h in links if '/categories/ofertes/' in h.lower()
+                          and h.lower().split('/categories/')[1].count('/') == 1), None)
+            if not arrel:
+                print("  ⚠️  Ofertes: no es troba la seccio a la web")
+                return
+            self.driver.get(arrel)
+            time.sleep(4)
+            fulles = []
+            for nom, url in self.get_subcategories(arrel):
+                self.driver.get(url)
+                time.sleep(4)
+                fills = self.get_subcategories(url)
+                # Les fulles d'un mateix tipus (Lots Estalvi > Lot sopar...) porten el nom del tipus
+                fulles += [(nom, u) for _, u in fills] if fills else [(nom, url)]
+            per_tipus = {}
+            for nom, url in fulles:
+                self.driver.get(url)
+                time.sleep(4)
+                if 'human' in self.driver.get_title().lower():
+                    self._crear_driver_nou()
+                    self.driver.get(url)
+                    time.sleep(6)
+                ids = self.driver.execute_script(self.JS_ESTAT).get('ids') or []
+                for pid in ids:
+                    if nom not in self.ofertes_ids.get(pid, ''):
+                        self.ofertes_ids[pid] = ' / '.join(filter(None, [self.ofertes_ids.get(pid), nom]))
+                per_tipus[nom] = per_tipus.get(nom, 0) + len(ids)
+            print(f"  🏷️  Ofertes: {len(self.ofertes_ids)} productes en oferta ({per_tipus})")
+        except Exception as e:
+            print(f"  ⚠️  Ofertes: no s'han pogut llegir ({str(e)[:150]})")
+
     def _es_exclosa(self, url):
         from urllib.parse import unquote
         slug = unquote(url.split('/')[-2]).lower()   # el mateix tros que nom_cat als logs
@@ -1216,6 +1340,9 @@ class BonPreuEsclatScraper:
         print(f"\n🟡 Bon Preu / Esclat: extraient productes amb Chrome real (Xvfb)...")
         try:
             self._crear_driver_nou()
+            self.carregar_ofertes()
+            self.driver.get(self.base_url)
+            time.sleep(4)
             categories = self.descobrir_categories()
 
             # Rasquejar cada categoria recursivament reutilitzant el mateix
@@ -1272,9 +1399,16 @@ if __name__ == '__main__':
                 unics.append(p)
         return unics
 
+    def amplia_columnes(ws, n=10):
+        # Les pestanyes es van crear amb 8 columnes; 'oferta' i 'preu_anterior' son la 9a i la 10a
+        if ws.col_count < n:
+            ws.add_cols(n - ws.col_count)
+
     def guardar_a_sheet(ws, productes):
         ws.clear()
-        ws.append_row(['id', 'producte', 'marca', 'supermercat', 'preu', 'quantitat', 'envas', 'data'])
+        amplia_columnes(ws)
+        ws.append_row(['id', 'producte', 'marca', 'supermercat', 'preu', 'quantitat', 'envas', 'data',
+                       'oferta', 'preu_anterior'])
         data = datetime.now().strftime('%Y-%m-%d %H:%M')
         rows = []
         for i, p in enumerate(productes, start=1):
@@ -1287,7 +1421,9 @@ if __name__ == '__main__':
                 p.get('preu', 0),
                 p.get('quantitat', ''),
                 p.get('envas', ''),
-                p.get('data', '')
+                p.get('data', ''),
+                p.get('oferta', ''),
+                p.get('preu_anterior', '')
             ])
         ws.append_rows(rows)
 
@@ -1314,6 +1450,7 @@ if __name__ == '__main__':
         ws_preus = sheet.worksheet('Preus')
         all_data = ws_temp1.get_all_values()
         ws_preus.clear()
+        amplia_columnes(ws_preus)
         ws_preus.append_rows(all_data)
         print(f"✅ Preus actualitzat provisionalment amb {len(unics)} productes")
 
@@ -1340,7 +1477,9 @@ if __name__ == '__main__':
                 'preu': float(f['preu']),
                 'quantitat': f['quantitat'],
                 'envas': f.get('envas', ''),
-                'data': f['data']
+                'data': f['data'],
+                'oferta': f.get('oferta', ''),
+                'preu_anterior': f.get('preu_anterior', '')
             } for f in files_part1]
             print(f"✅ {len(productes_part1)} productes de la Part 1 llegits")
         except Exception as e:
@@ -1359,6 +1498,7 @@ if __name__ == '__main__':
         ws_preus = sheet.worksheet('Preus')
         all_data = ws_temp2.get_all_values()
         ws_preus.clear()
+        amplia_columnes(ws_preus)
         ws_preus.append_rows(all_data)
         print(f"✅ Preus actualitzat provisionalment amb {len(unics_finals)} productes")
 
@@ -1387,7 +1527,9 @@ if __name__ == '__main__':
                 'preu': float(f['preu']),
                 'quantitat': f['quantitat'],
                 'envas': f.get('envas', ''),
-                'data': f['data']
+                'data': f['data'],
+                'oferta': f.get('oferta', ''),
+                'preu_anterior': f.get('preu_anterior', '')
             } for f in files_part2]
             print(f"✅ {len(productes_parts12)} productes de Parts 1+2 llegits")
         except Exception as e:
@@ -1405,6 +1547,7 @@ if __name__ == '__main__':
         ws_preus = sheet.worksheet('Preus')
         all_data = ws_temp.get_all_values()
         ws_preus.clear()
+        amplia_columnes(ws_preus)
         ws_preus.append_rows(all_data)
         print(f"✅ Preus actualitzat provisionalment amb {len(unics_finals)} productes")
 
@@ -1434,7 +1577,9 @@ if __name__ == '__main__':
                 'preu': float(f['preu']),
                 'quantitat': f['quantitat'],
                 'envas': f.get('envas', ''),
-                'data': f['data']
+                'data': f['data'],
+                'oferta': f.get('oferta', ''),
+                'preu_anterior': f.get('preu_anterior', '')
             } for f in files_prev]
             print(f"✅ {len(productes_prev)} productes llegits")
         except Exception as e:
@@ -1452,6 +1597,7 @@ if __name__ == '__main__':
         ws_preus = sheet.worksheet('Preus')
         all_data = ws_temp.get_all_values()
         ws_preus.clear()
+        amplia_columnes(ws_preus)
         ws_preus.append_rows(all_data)
         print(f"✅ Preus actualitzat provisionalment amb {len(unics_finals)} productes")
 
@@ -1478,7 +1624,9 @@ if __name__ == '__main__':
                 'preu': float(f['preu']),
                 'quantitat': f['quantitat'],
                 'envas': f.get('envas', ''),
-                'data': f['data']
+                'data': f['data'],
+                'oferta': f.get('oferta', ''),
+                'preu_anterior': f.get('preu_anterior', '')
             } for f in files_prev]
             print(f"✅ {len(productes_prev)} productes llegits")
         except Exception as e:
@@ -1496,6 +1644,7 @@ if __name__ == '__main__':
         ws_preus = sheet.worksheet('Preus')
         all_data = ws_temp_final.get_all_values()
         ws_preus.clear()
+        amplia_columnes(ws_preus)
         ws_preus.append_rows(all_data)
         print(f"✅ Preus actualitzat amb {len(unics_finals)} productes TOTALS")
 
