@@ -192,7 +192,8 @@ th { font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; color:
 .lcheck { width: 28px; height: 28px; border-radius: 8px; border: 1.5px solid var(--line); background: var(--surface); color: var(--accent-ink); font-weight: 700; margin-top: 2px; }
 .litem.fet .lcheck { background: var(--accent); border-color: var(--accent); }
 .litem.fet .lname { text-decoration: line-through; color: var(--muted); }
-.litem.fora .lname { color: var(--muted); font-weight: 500; }
+.litem.marcat { background: var(--accent-soft); margin-inline: -8px; padding-inline: 8px; border-radius: 10px; }
+.litem.marcat .lcheck { background: var(--accent); border-color: var(--accent); }
 .lname { font-weight: 600; overflow-wrap: anywhere; }
 .lprice { font-weight: 700; white-space: nowrap; }
 .lsave { color: var(--good); font-weight: 600; }
@@ -530,7 +531,7 @@ function card(r) {
         <span class="ppack">${eur(p.preu)}</span>
         <span class="pnom" title="${esc(p.nom)}">${esc(p.nom)}</span>
         <span class="punit">${esc(p.qty || fmtLabel(amountOf(p), g.unit))} · ${upu(p.pu, g.unit)}</span>
-        <button class="padd" data-addp="${p.i}" aria-pressed="${inLlista(p)}" aria-label="${inLlista(p) ? "Treu" : "Afegeix"} ${esc(p.nom)} de ${SNOM[p.s]} ${inLlista(p) ? "de" : "a"} la llista">${inLlista(p) ? "✓" : "+"}</button>
+        <button class="padd" data-addp="${p.i}" aria-pressed="${inLlista(p)}" aria-label="${esc(p.nom)} de ${SNOM[p.s]}: ${inLlista(p) ? "ja és a la llista" : "afegeix a la llista"}">${inLlista(p) ? "✓" : "+"}</button>
       </div>`).join("")}
     </div>
     ${falten.length ? `<p class="meta">Sense aquest format: ${falten.map(s => SNOM[s]).join(", ")}</p>` : ""}
@@ -538,7 +539,7 @@ function card(r) {
       <span class="save">${ps.length < 2 ? `Només a ${SNOM[ps[0].s]}${perUnit ? "" : " en aquest format"}` :
         perUnit ? (estalvi > 0 ? `${SNOM[ps[0].s]} és un ${estalvi}% més barat per ${u}` : `Mateix preu per ${u}`) :
         (max > min ? `${SNOM[ps[0].s]}: estalvies ${eur(max - min)} per paquet` : "Mateix preu")}</span>
-      <button class="btn ${inList ? "solid" : ""}" data-add="${g.i}" data-p="${ps[0].i}" title="${inList ? "Treu de la llista" : "Afegeix a la llista"}">${inList ? "✕ Treu de la llista" : "+ Llista"}</button>
+      <button class="btn ${inList ? "solid" : ""}" data-add="${g.i}" data-p="${ps[0].i}" title="${inList ? "Ja és a la teva llista" : "Afegeix a la llista"}">${inList ? "✓ A la llista" : "+ Llista"}</button>
     </div>
   </article>`;
 }
@@ -550,7 +551,7 @@ function row(r) {
   return `<div class="crow">
     <div class="cmain"><b>${esc(title(g))}</b> <span class="meta">${esc(subtitle(g))}</span>
       <div class="meta cline">${supDot(b.s)}${parts.filter(Boolean).map(x => `<span>${x}</span>`).join("<span>·</span>")}</div></div>
-    <button class="btn small ${inList ? "solid" : ""}" data-add="${g.i}" data-p="${b.i}" title="${inList ? "Treu de la llista" : "Afegeix a la llista"}" aria-label="${inList ? "Treu de la llista" : "Afegeix a la llista"}">${inList ? "✓" : "+"}</button>
+    <button class="btn small ${inList ? "solid" : ""}" data-add="${g.i}" data-p="${b.i}" title="${inList ? "Ja és a la teva llista" : "Afegeix a la llista"}" aria-label="${inList ? "Ja és a la teva llista" : "Afegeix a la llista"}">${inList ? "✓" : "+"}</button>
   </div>`;
 }
 function renderCercar() {
@@ -645,16 +646,17 @@ function renderLlista() {
   const falten = files.filter(f => f.it.falta);
   if (!comprar) {
     // ── Els meus productes ──
-    const ord = [...files].sort((a, b) => (b.it.falta - a.it.falta) || a.it.nom.localeCompare(b.it.nom, "ca"));
+    // Ordre fix (alfabetic): marcar o desmarcar no mou cap producte de lloc
+    const ord = [...files].sort((a, b) => a.it.nom.localeCompare(b.it.nom, "ca"));
     $("#llista").innerHTML = `<div class="lgrp-h"><span>Els meus productes</span><span class="meta">${items.length} · ${falten.length === 1 ? "1 et falta" : `${falten.length} et falten`}</span></div>` +
       (state.llista.exemple ? `<p class="meta">És una llista d'exemple. Treu-ne productes amb ✕ o afegeix-ne des del cercador.</p>` : "") +
       ord.map(f => { const e = f.eqs[0];
         const preu = !f.p ? `No l'hem trobat aquesta setmana a ${SNOM[f.it.s]}` : e ? `Millor preu: ${eur(e.cost)} a ${SNOM[e.c.s]}${e.c.s !== f.p.s ? ` (a ${SNOM[f.p.s]}: ${eur(f.p.preu)})` : ""}` : "No el ven cap dels supermercats triats";
-        return `<div class="litem l3 ${f.it.falta ? "" : "fora"}">
+        return `<div class="litem l3 ${f.it.falta ? "marcat" : ""}">
           <button class="lcheck" data-falta="${f.k}" aria-pressed="${!!f.it.falta}" aria-label="${f.it.falta ? "Ja no em falta" : "Em falta"}">${f.it.falta ? "✓" : ""}</button>
           <div class="ltxt"><div class="lname">${esc(f.it.nom)}</div><div class="meta">${f.p ? esc(f.p.qty || "") + " · " : ""}${preu}</div></div>
           <span class="lprice">${f.it.falta && e ? eur(e.cost * f.it.q) : ""}</span>
-          <div class="lctl">${f.it.falta ? qty(f) : ""}<button class="del" data-del="${f.k}" aria-label="Treu dels meus productes">✕</button></div></div>`; }).join("");
+          <div class="lctl">${qty(f)}<button class="del" data-del="${f.k}" aria-label="Treu dels meus productes">✕</button></div></div>`; }).join("");
     const amb = falten.filter(f => f.eqs.length), total = amb.reduce((t, f) => t + f.eqs[0].cost * f.it.q, 0);
     const nSups = new Set(amb.map(f => f.eqs[0].c.s)).size;
     $("#tiquet").innerHTML = `<h3>${falten.length === 1 ? "Et falta 1 producte" : falten.length ? `Et falten ${falten.length} productes` : "No et falta res"}</h3>
@@ -766,8 +768,10 @@ $("#resultats").addEventListener("click", e => {
   // "+" d'una fila: aquell producte concret. Botó de la targeta: el més barat, o treu el grup si ja hi és.
   // Si es torna a afegir, es recupera la quantitat que tenia.
   const ap = e.target.closest("[data-addp]"), b = ap || e.target.closest("[data-add]"); if (!b) return;
-  if (ap) { const p = P[+ap.dataset.addp]; inLlista(p) ? treu(it => it.s === p.s && it.nom === p.nom) : afegeix(p); }
-  else { const g = G[+b.dataset.add]; grupALlista(g) ? treu(it => { const p = prodDe(it); return p && p.gid === g.i; }) : afegeix(P[+b.dataset.p]); }
+  // El "+" mai no treu res: si el producte ja hi és, el marca com que et falta (treure, només amb la ✕ de la llista)
+  const marca = filtre => state.llista.items.forEach(it => { if (filtre(it)) it.falta = true; });
+  if (ap) { const p = P[+ap.dataset.addp]; inLlista(p) ? marca(it => it.s === p.s && it.nom === p.nom) : afegeix(p); }
+  else { const g = G[+b.dataset.add]; grupALlista(g) ? marca(it => { const p = prodDe(it); return p && p.gid === g.i; }) : afegeix(P[+b.dataset.p]); }
   saveList(); renderCercar();
 });
 $("#v-llista").addEventListener("click", e => {
