@@ -1,5 +1,6 @@
 
 <title>Comparador de Preus</title>
+<meta name="claude:search" content="Comparador de preus de supermercats en català. Permet cercar productes, comparar marques blanques, fer una llista de la compra amb el total a cada supermercat i veure ofertes i reduflació. Aplicació verda i clara amb pestanyes.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;600;700&display=swap">
@@ -336,13 +337,45 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 };
 
+// ── Cerca per paraules ──
+const paraules = s => norm(s).replace(/l[·•‧.]l/g, "ll").split(/[^a-z0-9]+/).filter(Boolean);
+// La paraula i el seu singular o plural (llet/llets, poma/pomes, pa/pans, llimó/llimons)
+function formes(w) {
+  const f = [w];
+  if (w.length < 2 || /\d/.test(w)) return f;
+  f.push(w + "s", w + "es");
+  if (/[aeiou]$/.test(w)) f.push(w + "ns");
+  if (w.length > 2 && w.endsWith("s")) f.push(w.slice(0, -1));
+  if (w.length > 3) {
+    if (w.endsWith("a")) f.push(w.slice(0, -1) + "es");
+    if (w.endsWith("es")) f.push(w.slice(0, -2), w.slice(0, -2) + "a");
+    if (w.endsWith("ns")) f.push(w.slice(0, -2));
+  }
+  return f;
+}
+// «mel» troba la mel, no «caramel» ni «melmelada». Si cap producte té la paraula sencera
+// (s'està escrivint, p. ex. «xoco»), val el començament de paraula i, si no, qualsevol part.
+function filtreParaula(w) {
+  const f = formes(w).map(x => " " + x + " ");
+  const proves = [t => f.some(x => t.includes(x)), t => t.includes(" " + w), t => t.includes(w)];
+  return proves.find(prova => P.some(p => p.gid >= 0 && prova(p.text))) || proves[2];
+}
+// 0: el producte és el que es busca (mel); 1: hi comença (llet en pols); 2: surt al nom (vinagre de poma);
+// 3: només surt a la variant, la marca o el nom de la botiga (cacauets amb mel)
+function rellevancia(g, filtres) {
+  const prod = paraules(g.prod), prova = ps => { const t = " " + ps.join(" ") + " "; return f => f(t); };
+  if (!filtres.every(prova(prod))) return 3;
+  return prod.length === filtres.length ? 0 : filtres.some(prova(prod.slice(0, 1))) ? 1 : 2;
+}
+
 // Grups (producte comparable) i productes reals de cada supermercat
 const G = D.G.map((g, i) => ({i, mb: g[0] === 1, cat: g[1], marca: g[2], prod: g[3], variant: g[4], unit: g[5], items: []}));
 const P = D.P.map((p, i) => ({i, s: p[0], nom: p[1], preu: p[2], qty: p[3], gid: p[4], pu: p[5]}));
 P.forEach(p => { if (p.gid >= 0) G[p.gid].items.push(p); });
 P.forEach(p => {
   const g = G[p.gid];
-  p.text = norm(p.nom + " " + (g ? [g.prod, g.variant, g.marca, CATS[g.cat] || ""].join(" ") : ""));
+  // Paraules separades per un espai, també al principi i al final, per poder buscar paraules senceres
+  p.text = " " + paraules(p.nom + " " + (g ? [g.prod, g.variant, g.marca, CATS[g.cat] || ""].join(" ") : "")).join(" ") + " ";
 });
 
 const state = {
@@ -381,7 +414,7 @@ function catOk(g) {
   return true;
 }
 function results() {
-  const q = norm(state.q).split(/\s+/).filter(Boolean);
+  const q = paraules(state.q), filtres = q.map(filtreParaula);
   if (!q.length) {
     // Sense cerca: productes que es poden comparar en 2 o més supermercats
     return G.filter(g => g.items.length && (!state.nomesMb || g.mb) && catOk(g))
@@ -392,14 +425,14 @@ function results() {
   // Amb cerca: es busca al nom real de cada producte (model inclòs, p. ex. "Qualità Oro")
   const perGrup = new Map();
   P.forEach(p => {
-    if (p.gid < 0 || p.pu === null || !state.sups[p.s] || !q.every(w => p.text.includes(w))) return;
+    if (p.gid < 0 || p.pu === null || !state.sups[p.s] || !filtres.every(prova => prova(p.text))) return;
     const g = G[p.gid];
     if ((state.nomesMb && !g.mb) || !catOk(g)) return;
     if (!perGrup.has(g.i)) perGrup.set(g.i, []);
     perGrup.get(g.i).push(p);
   });
-  return [...perGrup.entries()].map(([gi, cand]) => ({g: G[gi], cand}))
-    .sort((a, b) => new Set(b.cand.map(p => p.s)).size - new Set(a.cand.map(p => p.s)).size);
+  return [...perGrup.entries()].map(([gi, cand]) => ({g: G[gi], cand, rel: rellevancia(G[gi], filtres)}))
+    .sort((a, b) => a.rel - b.rel || new Set(b.cand.map(p => p.s)).size - new Set(a.cand.map(p => p.s)).size);
 }
 
 // Formats: la quantitat del paquet surt del preu i del preu per unitat (5 l, 1 l, 250 g...).
@@ -472,7 +505,7 @@ function card(r) {
       <span class="save">${ps.length < 2 ? `Només a ${SNOM[ps[0].s]}${perUnit ? "" : " en aquest format"}` :
         perUnit ? (estalvi > 0 ? `${SNOM[ps[0].s]} és un ${estalvi}% més barat per ${u}` : `Mateix preu per ${u}`) :
         (max > min ? `${SNOM[ps[0].s]}: estalvies ${eur(max - min)} per paquet` : "Mateix preu")}</span>
-      <button class="btn ${inList ? "ghost" : ""}" data-add="${g.i}" ${inList ? "disabled" : ""}>${inList ? "A la llista" : "+ Llista"}</button>
+      <button class="btn ${inList ? "solid" : ""}" data-add="${g.i}" title="${inList ? "Treu de la llista" : "Afegeix a la llista"}">${inList ? "✕ Treu de la llista" : "+ Llista"}</button>
     </div>
   </article>`;
 }
@@ -484,7 +517,7 @@ function row(r) {
   return `<div class="crow">
     <div class="cmain"><b>${esc(title(g))}</b> <span class="meta">${esc(subtitle(g))}</span>
       <div class="meta cline">${supDot(b.s)}${parts.filter(Boolean).map(x => `<span>${x}</span>`).join("<span>·</span>")}</div></div>
-    <button class="btn small ${inList ? "ghost" : ""}" data-add="${g.i}" ${inList ? "disabled" : ""} aria-label="Afegeix a la llista">${inList ? "✓" : "+"}</button>
+    <button class="btn small ${inList ? "solid" : ""}" data-add="${g.i}" title="${inList ? "Treu de la llista" : "Afegeix a la llista"}" aria-label="${inList ? "Treu de la llista" : "Afegeix a la llista"}">${inList ? "✓" : "+"}</button>
   </div>`;
 }
 function renderCercar() {
@@ -606,6 +639,7 @@ function show(v) {
   state.view = v;
 }
 function saveList() { store.set("cp.llista2", state.llista); }
+const tretes = {};  // quantitat dels productes trets des del cercador
 
 document.querySelector("nav.tabs").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { show(b.dataset.v); window.scrollTo(0, 0); } });
 let tq; $("#q").addEventListener("input", e => { clearTimeout(tq); tq = setTimeout(() => { state.q = e.target.value; state.limit = 24; renderCercar(); }, 120); });
@@ -620,9 +654,16 @@ $("#resultats").addEventListener("click", e => {
   const f = e.target.closest("[data-f]");
   if (f) { state.fmt[+f.dataset.g] = f.dataset.f === "tots" ? "tots" : +f.dataset.f; renderCercar(); return; }
   const b = e.target.closest("[data-add]"); if (!b) return;
-  if (state.llista.exemple) state.llista = {exemple: false, items: []};
-  const g = G[+b.dataset.add];
-  state.llista.items.push([g.i, 1]);
+  // El mateix botó afegeix i treu; si es torna a afegir, es recupera la quantitat que tenia
+  const g = G[+b.dataset.add], k = state.llista.items.findIndex(x => x[0] === g.i);
+  if (k >= 0) {
+    tretes[g.i] = state.llista.items[k][1];
+    state.llista.items.splice(k, 1);
+    state.llista.exemple = false;
+  } else {
+    if (state.llista.exemple) state.llista = {exemple: false, items: []};
+    state.llista.items.push([g.i, tretes[g.i] || 1]);
+  }
   saveList(); renderCercar();
 });
 $("#llista").addEventListener("click", e => {
