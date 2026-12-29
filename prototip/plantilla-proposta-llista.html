@@ -192,6 +192,7 @@ th { font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; color:
 .lcheck { width: 28px; height: 28px; border-radius: 8px; border: 1.5px solid var(--line); background: var(--surface); color: var(--accent-ink); font-weight: 700; margin-top: 2px; }
 .litem.fet .lcheck { background: var(--accent); border-color: var(--accent); }
 .litem.fet .lname { text-decoration: line-through; color: var(--muted); }
+.litem.fora .lname { color: var(--muted); font-weight: 500; }
 .lname { font-weight: 600; overflow-wrap: anywhere; }
 .lprice { font-weight: 700; white-space: nowrap; }
 .lsave { color: var(--good); font-weight: 600; }
@@ -270,7 +271,7 @@ th { font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; color:
   <section class="view" id="v-llista" hidden>
     <div>
       <h2>Llista de la compra</h2>
-      <p class="lead">Per comprar cada producte al preu més barat. Afegeix-hi el que compres a mesura que se t'acaba; quan vagis a comprar, et diu què has de comprar a cada supermercat. Es guarda només en aquest dispositiu.</p>
+      <p class="lead" id="lead-llista"></p>
     </div>
     <div class="lsups" id="lsups"></div>
     <div class="two">
@@ -416,7 +417,8 @@ const prodDe = it => PK.get(it.s + "|" + it.nom);
 // Exemple: la cistella basica, amb el producte mes barat de cada grup
 if (!state.llista) state.llista = {exemple: true, items: CISTELLA.map(c => findGroup(c)).filter(gi => gi !== null)
   .map(gi => G[gi].items.filter(p => p.pu !== null).sort((a, b) => a.pu - b.pu)[0]).filter(Boolean)
-  .map(p => ({s: p.s, nom: p.nom, q: 1, fet: false}))};
+  .map((p, k) => ({s: p.s, nom: p.nom, q: 1, falta: k < 4, fet: false}))};
+state.lmode = "meus";
 if (!state.lsups) state.lsups = state.sups.slice();
 const inLlista = p => state.llista.items.some(it => it.s === p.s && it.nom === p.nom);
 const grupALlista = g => state.llista.items.some(it => { const p = prodDe(it); return p && p.gid === g.i; });
@@ -623,18 +625,47 @@ function equivalents(p, sups) {
   return Object.values(out).map(({c}) => ({c, cost: c === p ? p.preu : c.pu * a, mateix: Math.abs(amountOf(c) / a - 1) < 0.03}))
     .sort((x, y) => x.cost - y.cost);
 }
+// Dos passos: "Els meus productes" (els habituals; marques el que et falta) i "Anar a comprar" (nomes els
+// marcats, agrupats pel supermercat on son mes barats). El que compres es desmarca pero es queda a la llista.
 function renderLlista() {
+  const comprar = state.lmode === "comprar";
+  $("#lead-llista").textContent = comprar
+    ? "El que et falta, agrupat pel supermercat on és més barat. Marca ✓ el que posis al carro i, en acabar, prem «He acabat»."
+    : "Els productes que compres habitualment. Marca el que et falta i prem «Anar a comprar»: et dirà on és més barat cada cosa. Es guarda només en aquest dispositiu.";
   $("#lsups").innerHTML = `<span class="meta">On pots anar a comprar:</span>` +
     [0, 1, 2, 3, 4].map(s => `<button class="chip" data-ls="${s}" aria-pressed="${state.lsups[s]}">${SNOM[s]}</button>`).join("");
   const items = state.llista.items;
+  const files = items.map((it, k) => { const p = prodDe(it); return {it, k, p, eqs: p ? equivalents(p, state.lsups) : []}; });
   if (!items.length) {
-    $("#llista").innerHTML = `<div class="empty"><h3>La llista és buida</h3><p class="meta">Busca un producte al cercador i prem «+» al costat del supermercat on el compres.</p></div>`;
-    $("#tiquet").innerHTML = `<h3>Total</h3><p class="meta">Afegeix productes per veure on et surt més barat.</p>`;
+    $("#llista").innerHTML = `<div class="empty"><h3>Encara no tens productes</h3><p class="meta">Busca al cercador el que compres habitualment i prem «+» al costat del supermercat on el compres.</p></div>`;
+    $("#tiquet").innerHTML = `<h3>Anar a comprar</h3><p class="meta">Afegeix els teus productes habituals per començar.</p>`;
     return;
   }
-  const files = items.map((it, k) => { const p = prodDe(it); return {it, k, p, eqs: p ? equivalents(p, state.lsups) : []}; });
+  const qty = f => `<div class="qty"><button data-q="${f.k}" data-d="-1" aria-label="Menys">−</button><span>${f.it.q} ${f.it.q === 1 ? "paquet" : "paquets"}</span><button data-q="${f.k}" data-d="1" aria-label="Més">+</button></div>`;
+  const falten = files.filter(f => f.it.falta);
+  if (!comprar) {
+    // ── Els meus productes ──
+    const ord = [...files].sort((a, b) => (b.it.falta - a.it.falta) || a.it.nom.localeCompare(b.it.nom, "ca"));
+    $("#llista").innerHTML = `<div class="lgrp-h"><span>Els meus productes</span><span class="meta">${items.length} · ${falten.length === 1 ? "1 et falta" : `${falten.length} et falten`}</span></div>` +
+      (state.llista.exemple ? `<p class="meta">És una llista d'exemple. Treu-ne productes amb ✕ o afegeix-ne des del cercador.</p>` : "") +
+      ord.map(f => { const e = f.eqs[0];
+        const preu = !f.p ? `No l'hem trobat aquesta setmana a ${SNOM[f.it.s]}` : e ? `Millor preu: ${eur(e.cost)} a ${SNOM[e.c.s]}${e.c.s !== f.p.s ? ` (a ${SNOM[f.p.s]}: ${eur(f.p.preu)})` : ""}` : "No el ven cap dels supermercats triats";
+        return `<div class="litem l3 ${f.it.falta ? "" : "fora"}">
+          <button class="lcheck" data-falta="${f.k}" aria-pressed="${!!f.it.falta}" aria-label="${f.it.falta ? "Ja no em falta" : "Em falta"}">${f.it.falta ? "✓" : ""}</button>
+          <div class="ltxt"><div class="lname">${esc(f.it.nom)}</div><div class="meta">${f.p ? esc(f.p.qty || "") + " · " : ""}${preu}</div></div>
+          <span class="lprice">${f.it.falta && e ? eur(e.cost * f.it.q) : ""}</span>
+          <div class="lctl">${f.it.falta ? qty(f) : ""}<button class="del" data-del="${f.k}" aria-label="Treu dels meus productes">✕</button></div></div>`; }).join("");
+    const amb = falten.filter(f => f.eqs.length), total = amb.reduce((t, f) => t + f.eqs[0].cost * f.it.q, 0);
+    const nSups = new Set(amb.map(f => f.eqs[0].c.s)).size;
+    $("#tiquet").innerHTML = `<h3>${falten.length === 1 ? "Et falta 1 producte" : falten.length ? `Et falten ${falten.length} productes` : "No et falta res"}</h3>
+      ${falten.length ? `<div class="ttotal">${eur(total)}</div><p class="meta">Al millor preu, repartit en ${nSups} ${nSups === 1 ? "supermercat" : "supermercats"}.</p>` : `<p class="meta">Marca ✓ els productes que et falten.</p>`}
+      <p><button class="btn solid" data-mode="comprar" ${falten.length ? "" : "disabled"}>Anar a comprar</button>
+      ${falten.length ? ` <button class="btn ghost" data-desmarca="1">Desmarca-ho tot</button>` : ""}</p>`;
+    return;
+  }
+  // ── Anar a comprar ──
   const grups = {}, sense = [];
-  files.forEach(f => { if (!f.eqs.length) sense.push(f); else (grups[f.eqs[0].c.s] = grups[f.eqs[0].c.s] || []).push(f); });
+  falten.forEach(f => { if (!f.eqs.length) sense.push(f); else (grups[f.eqs[0].c.s] = grups[f.eqs[0].c.s] || []).push(f); });
   const subtotal = fs => fs.reduce((t, f) => t + f.eqs[0].cost * f.it.q, 0);
   const linia = f => {
     const e = f.eqs[0], q = f.it.q, dif = f.p.preu - e.cost, seg = f.eqs[1];
@@ -643,37 +674,34 @@ function renderLlista() {
     const nota = e.c.s !== f.p.s ? (dif > 0.005 ? `<span class="lsave">${eur(dif)} menys per paquet que a ${SNOM[f.p.s]}</span>` : `A ${SNOM[f.p.s]}: ${eur(f.p.preu)}`)
       : (seg ? `Següent: ${SNOM[seg.c.s]} ${eur(seg.cost)}` : "");
     return `<div class="litem l3 ${f.it.fet ? "fet" : ""}">
-      <button class="lcheck" data-fet="${f.k}" aria-pressed="${!!f.it.fet}" aria-label="${f.it.fet ? "Desmarca" : "Marca com a comprat"}">${f.it.fet ? "✓" : ""}</button>
+      <button class="lcheck" data-fet="${f.k}" aria-pressed="${!!f.it.fet}" aria-label="${f.it.fet ? "Desmarca" : "Al carro"}">${f.it.fet ? "✓" : ""}</button>
       <div class="ltxt"><div class="lname">${esc(e.c.nom)}</div><div class="meta">${format}</div>${nota ? `<div class="meta">${nota}</div>` : ""}</div>
       <span class="lprice">${eur(e.cost * q)}</span>
-      <div class="lctl"><div class="qty"><button data-q="${f.k}" data-d="-1" aria-label="Menys">−</button><span>${q} ${q === 1 ? "paquet" : "paquets"}</span><button data-q="${f.k}" data-d="1" aria-label="Més">+</button></div>
-        <button class="del" data-del="${f.k}" aria-label="Treu de la llista">✕</button></div></div>`;
+      <div class="lctl">${qty(f)}</div></div>`;
   };
   const ordre = Object.keys(grups).map(Number).sort((a, b) => subtotal(grups[b]) - subtotal(grups[a]));
-  $("#llista").innerHTML = (state.llista.exemple ? `<p class="meta">És una llista d'exemple. Treu-ne productes amb ✕ o afegeix-ne des del cercador.</p>` : "") +
+  $("#llista").innerHTML = `<p><button class="btn ghost" data-mode="meus">← Els meus productes</button></p>` +
     ordre.map(s => `<div class="lgrp"><div class="lgrp-h"><span class="sname">${supDot(s)}${SNOM[s]}</span>
       <span class="meta">${grups[s].length} ${grups[s].length === 1 ? "producte" : "productes"} · ${eur(subtotal(grups[s]))}</span></div>
       ${grups[s].map(linia).join("")}</div>`).join("") +
     (sense.length ? `<div class="lgrp"><div class="lgrp-h"><span>No es pot comprar</span></div>${sense.map(f => `<div class="litem">
-      <div><div class="lname">${esc(f.it.nom)}</div><div class="meta">${f.p ? "No el ven cap dels supermercats triats" : `No l'hem trobat aquesta setmana a ${SNOM[f.it.s]}`}</div></div>
-      <button class="del" data-del="${f.k}" aria-label="Treu de la llista">✕</button></div>`).join("")}</div>` : "");
-  // Tiquet: compra repartida i, per comparar, tot en un sol supermercat
-  const amb = files.filter(f => f.eqs.length);
+      <div><div class="lname">${esc(f.it.nom)}</div><div class="meta">${f.p ? "No el ven cap dels supermercats triats" : `No l'hem trobat aquesta setmana a ${SNOM[f.it.s]}`}</div></div></div>`).join("")}</div>` : "");
+  const amb = falten.filter(f => f.eqs.length);
   const total = amb.reduce((t, f) => t + f.eqs[0].cost * f.it.q, 0);
   const abans = amb.reduce((t, f) => t + f.p.preu * f.it.q, 0);
   const unSol = [0, 1, 2, 3, 4].filter(s => state.lsups[s]).map(s => {
-    let t = 0, falten = 0;
-    amb.forEach(f => { const e = equivalents(f.p, state.lsups).find(x => x.c.s === s); if (e) t += e.cost * f.it.q; else falten++; });
-    return {s, t, falten};
-  }).sort((a, b) => (a.falten - b.falten) || (a.t - b.t));
-  const fets = items.filter(it => it.fet).length;
+    let t = 0, n = 0;
+    amb.forEach(f => { const e = f.eqs.find(x => x.c.s === s); if (e) t += e.cost * f.it.q; else n++; });
+    return {s, t, n};
+  }).sort((a, b) => (a.n - b.n) || (a.t - b.t));
+  const fets = falten.filter(f => f.it.fet).length;
   $("#tiquet").innerHTML = `<h3>Total de la compra</h3>
     <div class="ttotal">${eur(total)}</div>
-    <p class="meta">Comprant cada producte on és més barat${ordre.length > 1 ? `, repartit en ${ordre.length} supermercats` : ` (${SNOM[ordre[0]] || ""})`}.</p>
+    <p class="meta">Comprant cada producte on és més barat${ordre.length > 1 ? `, repartit en ${ordre.length} supermercats` : ordre.length ? ` (${SNOM[ordre[0]]})` : ""}. ${fets} de ${falten.length} al carro.</p>
     ${abans - total > 0.005 ? `<p class="lsave">Estalvies ${eur(abans - total)} respecte de comprar cada producte on l'havies afegit.</p>` : ""}
     <h3 style="margin-top:12px">Tot en un sol supermercat</h3>
-    ${unSol.map(x => `<div class="tline"><span class="sname">${supDot(x.s)}${SNOM[x.s]}${x.falten ? ` <span class="miss">no en té ${x.falten}</span>` : ""}</span><span>${eur(x.t)}</span></div>`).join("")}
-    ${fets ? `<p><button class="btn" data-netejar="1">Treu els ${fets} comprats</button></p>` : ""}
+    ${unSol.map(x => `<div class="tline"><span class="sname">${supDot(x.s)}${SNOM[x.s]}${x.n ? ` <span class="miss">no en té ${x.n}</span>` : ""}</span><span>${eur(x.t)}</span></div>`).join("")}
+    <p><button class="btn solid" data-acabat="1" ${fets ? "" : "disabled"}>He acabat: desmarca els ${fets} comprats</button></p>
     <p class="meta">Preus de la web per paquet. Si un supermercat no té el mateix format, es compta el seu preu per litre, quilo o unitat per a la quantitat del teu paquet.</p>`;
 }
 
@@ -716,7 +744,7 @@ function saveList() { store.set("cp.llista3", state.llista); }
 const tretes = {};  // quantitat dels productes trets des del cercador
 function afegeix(p) {
   if (state.llista.exemple) state.llista = {exemple: false, items: []};
-  state.llista.items.push({s: p.s, nom: p.nom, q: tretes[keyOf(p)] || 1, fet: false});
+  state.llista.items.push({s: p.s, nom: p.nom, q: tretes[keyOf(p)] || 1, falta: true, fet: false});
 }
 function treu(filtre) {
   state.llista.items = state.llista.items.filter(it => { if (!filtre(it)) return true; tretes[it.s + "|" + it.nom] = it.q; return false; });
@@ -745,11 +773,16 @@ $("#resultats").addEventListener("click", e => {
 $("#v-llista").addEventListener("click", e => {
   const ls = e.target.closest("[data-ls]");
   if (ls) { state.lsups[+ls.dataset.ls] = !state.lsups[+ls.dataset.ls]; store.set("cp.lsups", state.lsups); renderLlista(); return; }
-  const items = state.llista.items, el = e.target.closest("[data-del],[data-fet],[data-q],[data-netejar]"); if (!el) return;
-  if (el.dataset.del !== undefined) items.splice(+el.dataset.del, 1);
-  else if (el.dataset.fet !== undefined) items[+el.dataset.fet].fet = !items[+el.dataset.fet].fet;
-  else if (el.dataset.q !== undefined) { const it = items[+el.dataset.q]; it.q += +el.dataset.d; if (it.q <= 0) items.splice(+el.dataset.q, 1); }
-  else state.llista.items = items.filter(it => !it.fet);
+  const md = e.target.closest("[data-mode]");
+  if (md) { state.lmode = md.dataset.mode; renderLlista(); window.scrollTo(0, 0); return; }
+  const items = state.llista.items, el = e.target.closest("[data-del],[data-fet],[data-falta],[data-q],[data-acabat],[data-desmarca]"); if (!el) return;
+  const d = el.dataset;
+  if (d.del !== undefined) items.splice(+d.del, 1);
+  else if (d.falta !== undefined) { const it = items[+d.falta]; it.falta = !it.falta; it.fet = false; }
+  else if (d.fet !== undefined) items[+d.fet].fet = !items[+d.fet].fet;
+  else if (d.q !== undefined) { const it = items[+d.q]; it.q = Math.max(1, it.q + +d.d); }
+  else if (d.acabat !== undefined) { items.forEach(it => { if (it.fet) { it.falta = false; it.fet = false; } }); if (!items.some(it => it.falta)) state.lmode = "meus"; }
+  else items.forEach(it => { it.falta = false; it.fet = false; });
   state.llista.exemple = false;
   saveList(); renderLlista();
 });
